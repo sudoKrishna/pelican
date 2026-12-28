@@ -177,6 +177,7 @@ const en = {
   signInGoogle: "Sign in with Google",
   signInEmail: "Sign in with Email",
   email: "Email",
+  quickEntryPlaceholder: "Email, name, or a note",
   password: "Password",
   termsLabel: "I agree to the Terms of Service and Privacy Policy",
   marketingLabel: "Send me Pelican tips and product updates",
