@@ -74,8 +74,8 @@ const styles = StyleSheet.create({
   },
   barMuted: { backgroundColor: onboarding.surface },
   barInk: { backgroundColor: onboarding.ink },
-  mutedValue: { fontSize: 18, fontWeight: "800", color: onboarding.subtitle },
-  inkValue: { fontSize: 22, fontWeight: "800", color: onboarding.inkText },
+  mutedValue: { fontSize: 18, fontWeight: "500", color: onboarding.subtitle },
+  inkValue: { fontSize: 22, fontWeight: "600", color: onboarding.inkText },
   label: {
     fontSize: 13,
     fontWeight: "600",

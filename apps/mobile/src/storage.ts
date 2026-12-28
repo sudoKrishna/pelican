@@ -5,7 +5,7 @@ import {
   type OnboardingState,
 } from "@pelican/shared";
 
-const STORAGE_KEY = "pelican.onboarding.v2";
+const STORAGE_KEY = "pelican.onboarding.v3";
 
 export const EMPTY_ONBOARDING_STATE: OnboardingState = {
   completed: false,

@@ -11,6 +11,7 @@ export function ChoiceLayout({
   continueEnabled,
   onContinue,
   hideContinue,
+  centered,
 }: {
   title: string;
   subtitle?: string;
@@ -19,16 +20,19 @@ export function ChoiceLayout({
   continueEnabled?: boolean;
   onContinue?: () => void;
   hideContinue?: boolean;
+  centered?: boolean;
 }) {
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, centered ? styles.scrollCentered : null]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-        <View style={styles.stack}>{children}</View>
+        <View style={[styles.stack, centered ? styles.stackCentered : null]}>
+          {children}
+        </View>
       </ScrollView>
       {!hideContinue && continueLabel && onContinue ? (
         <View style={styles.footer}>
@@ -47,10 +51,10 @@ export function ChoiceLayout({
 
 export const onboardingText = StyleSheet.create({
   title: {
-    fontSize: 32,
-    lineHeight: 38,
-    fontWeight: "800",
-    letterSpacing: -0.8,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: "600",
+    letterSpacing: -0.6,
     color: onboarding.ink,
     textAlign: "left",
   },
@@ -59,6 +63,7 @@ export const onboardingText = StyleSheet.create({
     marginBottom: 8,
     fontSize: 16,
     lineHeight: 22,
+    fontWeight: "400",
     color: onboarding.subtitle,
     textAlign: "left",
   },
@@ -67,9 +72,18 @@ export const onboardingText = StyleSheet.create({
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 24 },
   scroll: { paddingBottom: 24, gap: 8 },
+  scrollCentered: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingBottom: 12,
+  },
   title: onboardingText.title,
   subtitle: onboardingText.subtitle,
   stack: { marginTop: 16, gap: 12 },
+  stackCentered: {
+    alignItems: "center",
+    width: "100%",
+  },
   footer: { paddingBottom: 16, paddingTop: 8 },
   footerSpacer: { height: 16 },
 });

@@ -48,3 +48,14 @@ export function goalVerb(goal: Goal | null): "losing" | "gaining" | "maintaining
   }
   return "losing";
 }
+
+export function weightDirection(
+  currentKg: number,
+  desiredKg: number,
+): "lose" | "gain" | "maintain" {
+  const delta = desiredKg - currentKg;
+  if (Math.abs(delta) < 0.15) {
+    return "maintain";
+  }
+  return delta < 0 ? "lose" : "gain";
+}
