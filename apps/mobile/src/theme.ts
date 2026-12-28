@@ -1,5 +1,23 @@
 export type ThemeName = "light" | "dark";
 
+export const onboarding = {
+  canvas: "#FFFFFF",
+  ink: "#000000",
+  inkText: "#FFFFFF",
+  peach: "#F08A5D",
+  peachSoft: "#E5987A",
+  peachFill: "rgba(240, 138, 93, 0.22)",
+  border: "#E5E5E5",
+  surface: "#F6F6F7",
+  subtitle: "#666666",
+  muted: "#8E8E93",
+  disabled: "#E5E5E5",
+  danger: "#E24B4B",
+  dangerSoft: "#FDECEC",
+  track: "#E5E5E5",
+  overlay: "rgba(0,0,0,0.45)",
+} as const;
+
 export const themes = {
   light: {
     canvas: "#F2F2F7",
@@ -42,10 +60,10 @@ export const themes = {
 export type ThemeColors = (typeof themes)[ThemeName];
 
 export const editorial = {
-  radiusCard: 22,
+  radiusCard: 16,
   radiusPill: 999,
   screenPad: 24,
-  titleSize: 34,
-  titleTracking: -1.15,
-  bodySize: 17,
+  titleSize: 32,
+  titleTracking: -0.8,
+  bodySize: 16,
 } as const;

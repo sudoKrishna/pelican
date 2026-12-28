@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Image,
@@ -11,83 +11,151 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import {
+  ONBOARDING_STEP_COUNT,
+  ageFromBirthDate,
+  cmToFeetInches,
+  dailyCaloriesForPace,
+  estimateTdee,
+  feetInchesToCm,
   generateCustomPlan,
+  kgToLbs,
+  lbsToKg,
+  mifflinStJeorBmr,
+  monthsToReachGoal,
+  type Accomplish,
   type AuthSession,
   type Blocker,
   type CustomPlan,
   type Diet,
+  type Goal,
   type HearAbout,
+  type HeightUnit,
   type LanguageCode,
   type OnboardingAnswers,
   type OnboardingState,
   type Sex,
+  type WeightUnit,
   type WorkoutBand,
 } from "@pelican/shared";
-import Svg, { Circle } from "react-native-svg";
-import { AnimatedBackdrop } from "../components/AnimatedBackdrop";
+import { ChoiceLayout, onboardingText } from "../components/ChoiceLayout";
+import { CommitHold } from "../components/CommitHold";
+import { ComparisonBars } from "../components/ComparisonBars";
 import { ContinueButton } from "../components/ContinueButton";
-import { CountUp } from "../components/CountUp";
-import { FingerprintHold } from "../components/FingerprintHold";
-import { IntensityDots } from "../components/IntensityDots";
+import { GoalSpeedSlider } from "../components/GoalSpeedSlider";
 import { LanguageSheet } from "../components/LanguageSheet";
-import { MacroRings } from "../components/MacroRings";
+import { NotificationPrompt } from "../components/NotificationPrompt";
 import { OptionCard } from "../components/OptionCard";
-import { PotentialGraph } from "../components/PotentialGraph";
+import { PhoneMockup } from "../components/PhoneMockup";
+import { PotentialChart } from "../components/PotentialChart";
 import { ProgressHeader } from "../components/ProgressHeader";
+import { ProjectedCurve } from "../components/ProjectedCurve";
+import { RulerPicker } from "../components/RulerPicker";
 import { ScreenTransition } from "../components/ScreenTransition";
+import { SegmentedToggle } from "../components/SegmentedToggle";
+import { StayOnTrackChart } from "../components/StayOnTrackChart";
+import { WheelPicker } from "../components/WheelPicker";
+import { displayWeightValue, formatPlanDate, formatWeight, round1 } from "../format";
 import { hapticLight, hapticSelection } from "../haptics";
-import { languageLabel, t } from "../i18n";
-import { EASE_OUT, springTo, useAnimatedValue } from "../motion";
+import { languageFlag, languageShort, t, tf } from "../i18n";
+import { useAnimatedValue } from "../motion";
 import { requestDailyReminderPermission } from "../notifications";
 import { writeOnboardingState } from "../storage";
-import type { ThemeColors } from "../theme";
+import { onboarding } from "../theme";
 import pelicanLogo from "../../assets/pelican-logo.jpg";
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 const HEAR_OPTIONS: { id: HearAbout; icon: string; key: Parameters<typeof t>[1] }[] =
   [
     { id: "instagram", icon: "◎", key: "instagram" },
+    { id: "facebook", icon: "f", key: "facebook" },
     { id: "tiktok", icon: "♪", key: "tiktok" },
     { id: "youtube", icon: "▶", key: "youtube" },
-    { id: "app-store", icon: "⌘", key: "appStore" },
-    { id: "friend", icon: "☺", key: "friend" },
+    { id: "google", icon: "G", key: "google" },
     { id: "x", icon: "𝕏", key: "x" },
+    { id: "friend", icon: "☺", key: "friend" },
+    { id: "play-store", icon: "▷", key: "playStore" },
+    { id: "tv", icon: "▭", key: "tv" },
     { id: "other", icon: "✦", key: "other" },
   ];
 
-const BLOCKERS: { id: Blocker; key: Parameters<typeof t>[1] }[] = [
-  { id: "unhealthy-habits", key: "unhealthy" },
-  { id: "lack-of-consistency", key: "consistency" },
-  { id: "busy-schedule", key: "busy" },
-  { id: "lack-of-meal-inspiration", key: "inspiration" },
+const BLOCKERS: { id: Blocker; icon: string; key: Parameters<typeof t>[1] }[] = [
+  { id: "lack-of-consistency", icon: "↻", key: "consistency" },
+  { id: "unhealthy-habits", icon: "☰", key: "unhealthy" },
+  { id: "lack-of-support", icon: "◌", key: "support" },
+  { id: "busy-schedule", icon: "◷", key: "busy" },
+  { id: "lack-of-meal-inspiration", icon: "✧", key: "inspiration" },
 ];
 
-const DIETS: { id: Diet; key: Parameters<typeof t>[1] }[] = [
-  { id: "balanced", key: "balanced" },
-  { id: "mediterranean", key: "mediterranean" },
-  { id: "vegan", key: "vegan" },
-  { id: "low-carb", key: "lowCarb" },
-  { id: "keto", key: "keto" },
-  { id: "paleo", key: "paleo" },
+const DIETS: { id: Diet; icon: string; key: Parameters<typeof t>[1] }[] = [
+  { id: "balanced", icon: "🥗", key: "balanced" },
+  { id: "whole-food", icon: "🥑", key: "wholeFood" },
+  { id: "mediterranean", icon: "🫒", key: "mediterranean" },
+  { id: "flexitarian", icon: "🥕", key: "flexitarian" },
+  { id: "pescatarian", icon: "🐟", key: "pescatarian" },
+  { id: "vegetarian", icon: "🥦", key: "vegetarian" },
+  { id: "vegan", icon: "🌱", key: "vegan" },
+  { id: "low-carb", icon: "🥩", key: "lowCarb" },
+  { id: "keto", icon: "🧀", key: "keto" },
 ];
+
+const ACCOMPLISH: { id: Accomplish; icon: string; key: Parameters<typeof t>[1] }[] =
+  [
+    { id: "healthier", icon: "🌿", key: "healthier" },
+    { id: "energy", icon: "⚡", key: "energy" },
+    { id: "motivated", icon: "◎", key: "motivated" },
+    { id: "body", icon: "✧", key: "body" },
+  ];
+
+function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+function parseBirth(birthDate: string) {
+  const [year, month, day] = birthDate.split("-").map(Number);
+  return {
+    year: year || 2000,
+    monthIndex: Math.max(0, (month || 3) - 1),
+    day: day || 15,
+  };
+}
+
+function toBirthDate(year: number, monthIndex: number, day: number): string {
+  const maxDay = daysInMonth(year, monthIndex);
+  const safeDay = Math.min(day, maxDay);
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(safeDay).padStart(2, "0")}`;
+}
 
 export function OnboardingFlow({
   initial,
-  colors,
   onComplete,
 }: {
   initial: OnboardingState;
-  colors: ThemeColors;
   onComplete: (state: OnboardingState) => void;
 }) {
-  const [step, setStep] = useState(initial.session ? 14 : initial.step);
+  const [step, setStep] = useState(
+    initial.session ? ONBOARDING_STEP_COUNT : initial.step,
+  );
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [answers, setAnswers] = useState<OnboardingAnswers>(initial.answers);
   const [plan, setPlan] = useState<CustomPlan | null>(initial.plan);
   const [languageOpen, setLanguageOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<"choose" | "signup" | "signin">(
-    initial.step === 14 && !initial.session ? "signin" : "choose",
-  );
+  const [notifyOpen, setNotifyOpen] = useState(false);
   const language = answers.language;
 
   useEffect(() => {
@@ -109,11 +177,20 @@ export function OnboardingFlow({
     setAnswers((current) => ({ ...current, ...partial }));
   }
 
+  function selectAndAdvance<K extends keyof OnboardingAnswers>(
+    key: K,
+    value: OnboardingAnswers[K],
+    next: number,
+  ) {
+    patch({ [key]: value } as Partial<OnboardingAnswers>);
+    setTimeout(() => go(next, "forward"), 280);
+  }
+
   async function finish(session: AuthSession) {
     const nextPlan = plan ?? generateCustomPlan(answers);
     const state: OnboardingState = {
       completed: true,
-      step: 14,
+      step: ONBOARDING_STEP_COUNT,
       answers,
       plan: nextPlan,
       session,
@@ -122,264 +199,384 @@ export function OnboardingFlow({
     onComplete(state);
   }
 
-  const showChrome = step >= 2 && step <= 13;
+  const showChrome = step >= 2 && step <= 27;
+  const progress = (step - 1) / 26;
 
   return (
-    <View style={[styles.root, { backgroundColor: step === 1 ? "#050508" : colors.canvas }]}>
+    <View style={styles.root}>
       {showChrome ? (
         <ProgressHeader
-          step={step}
-          colors={colors}
-          onBack={() => go(Math.max(1, step - 1), "back")}
+          progress={progress}
+          onBack={() => {
+            if (step === 15 && answers.goal === "maintain") {
+              go(13, "back");
+              return;
+            }
+            go(Math.max(1, step - 1), "back");
+          }}
         />
       ) : null}
       <ScreenTransition key={step} direction={direction}>
         {step === 1 ? (
-          <SplashScreen
+          <LandingScreen
             language={language}
             onStart={() => go(2, "forward")}
-            onSignIn={() => {
-              setAuthMode("signin");
-              go(14, "forward");
-            }}
+            onSignIn={() => go(28, "forward")}
             onOpenLanguage={() => setLanguageOpen(true)}
           />
         ) : null}
         {step === 2 ? (
-          <ChoiceScreen
+          <ChoiceLayout
             title={t(language, "sexTitle")}
             subtitle={t(language, "sexSubtitle")}
-            colors={colors}
-            enabled={Boolean(answers.sex)}
-            continueLabel={t(language, "continue")}
-            onContinue={() => go(3, "forward")}
-          >
-            <View style={styles.sexRow}>
-              {(["male", "female"] as Sex[]).map((value, index) => (
-                <View key={value} style={styles.sexCard}>
-                  <OptionCard
-                    index={index}
-                    large
-                    title={t(language, value)}
-                    selected={answers.sex === value}
-                    colors={colors}
-                    onPress={() => patch({ sex: value })}
-                    leading={
-                      <Text style={styles.sexGlyph}>{value === "male" ? "♂" : "♀"}</Text>
-                    }
-                  />
-                </View>
-              ))}
-            </View>
-          </ChoiceScreen>
-        ) : null}
-        {step === 3 ? (
-          <ChoiceScreen
-            title={t(language, "workoutsTitle")}
-            subtitle={t(language, "workoutsSubtitle")}
-            colors={colors}
-            enabled={Boolean(answers.workouts)}
-            continueLabel={t(language, "continue")}
-            onContinue={() => go(4, "forward")}
+            hideContinue
           >
             {(
               [
-                ["0-2", "workouts02", "workouts02Hint", 1],
-                ["3-5", "workouts35", "workouts35Hint", 2],
-                ["6+", "workouts6", "workouts6Hint", 3],
+                ["male", "male", "♂"],
+                ["female", "female", "♀"],
+                ["other", "otherSex", "⠿"],
               ] as const
-            ).map(([value, title, hint, dots], index) => (
+            ).map(([value, key, icon]) => (
               <OptionCard
                 key={value}
-                index={index}
+                title={t(language, key)}
+                selected={answers.sex === value}
+                onPress={() => selectAndAdvance("sex", value as Sex, 3)}
+                leading={<Text style={styles.icon}>{icon}</Text>}
+              />
+            ))}
+          </ChoiceLayout>
+        ) : null}
+        {step === 3 ? (
+          <ChoiceLayout
+            title={t(language, "workoutsTitle")}
+            subtitle={t(language, "workoutsSubtitle")}
+            hideContinue
+          >
+            {(
+              [
+                ["0-2", "workouts02", "workouts02Hint", "•"],
+                ["3-5", "workouts35", "workouts35Hint", "••"],
+                ["6+", "workouts6", "workouts6Hint", "•••"],
+              ] as const
+            ).map(([value, title, hint, icon]) => (
+              <OptionCard
+                key={value}
                 title={t(language, title)}
                 subtitle={t(language, hint)}
                 selected={answers.workouts === value}
-                colors={colors}
-                onPress={() => patch({ workouts: value as WorkoutBand })}
-                trailing={
-                  <IntensityDots
-                    count={dots}
-                    active={answers.workouts === value}
-                    color={answers.workouts === value ? colors.selectedLabel : colors.accent}
-                  />
+                onPress={() =>
+                  selectAndAdvance("workouts", value as WorkoutBand, 4)
                 }
+                leading={<Text style={styles.icon}>{icon}</Text>}
               />
             ))}
-          </ChoiceScreen>
+          </ChoiceLayout>
         ) : null}
         {step === 4 ? (
-          <ChoiceScreen
-            title={t(language, "hearTitle")}
-            subtitle={t(language, "hearSubtitle")}
-            colors={colors}
-            enabled={Boolean(answers.hearAbout)}
-            continueLabel={t(language, "continue")}
-            onContinue={() => go(5, "forward")}
-            skipLabel={t(language, "skip")}
-            onSkip={() => go(5, "forward")}
-          >
-            {HEAR_OPTIONS.map((item, index) => (
-              <HearRow
+          <ChoiceLayout title={t(language, "hearTitle")} hideContinue>
+            {HEAR_OPTIONS.map((item) => (
+              <OptionCard
                 key={item.id}
-                index={index}
-                icon={item.icon}
                 title={t(language, item.key)}
                 selected={answers.hearAbout === item.id}
-                colors={colors}
-                onPress={() => patch({ hearAbout: item.id })}
+                onPress={() => selectAndAdvance("hearAbout", item.id, 5)}
+                leading={<Text style={styles.icon}>{item.icon}</Text>}
               />
             ))}
-          </ChoiceScreen>
+          </ChoiceLayout>
         ) : null}
         {step === 5 ? (
-          <ChoiceScreen
-            title={t(language, "blockersTitle")}
-            subtitle={t(language, "blockersSubtitle")}
-            colors={colors}
-            enabled={answers.blockers.length > 0}
-            continueLabel={t(language, "continue")}
-            onContinue={() => go(6, "forward")}
-          >
-            {BLOCKERS.map((item, index) => {
-              const selected = answers.blockers.includes(item.id);
-              return (
-                <OptionCard
-                  key={item.id}
-                  index={index}
-                  title={t(language, item.key)}
-                  selected={selected}
-                  colors={colors}
-                  onPress={() => {
-                    const next = selected
-                      ? answers.blockers.filter((entry) => entry !== item.id)
-                      : [...answers.blockers, item.id];
-                    patch({ blockers: next });
-                  }}
-                />
-              );
-            })}
-          </ChoiceScreen>
+          <ChoiceLayout title={t(language, "triedTitle")} hideContinue>
+            <OptionCard
+              title={t(language, "yes")}
+              selected={answers.triedOtherApps === true}
+              onPress={() => selectAndAdvance("triedOtherApps", true, 6)}
+              leading={<Text style={styles.icon}>👍</Text>}
+            />
+            <OptionCard
+              title={t(language, "no")}
+              selected={answers.triedOtherApps === false}
+              onPress={() => selectAndAdvance("triedOtherApps", false, 6)}
+              leading={<Text style={styles.icon}>👎</Text>}
+            />
+          </ChoiceLayout>
         ) : null}
         {step === 6 ? (
-          <ChoiceScreen
-            title={t(language, "dietTitle")}
-            subtitle={t(language, "dietSubtitle")}
-            colors={colors}
-            enabled={Boolean(answers.diet)}
+          <ChoiceLayout
+            title={t(language, "stayOnTrackTitle")}
             continueLabel={t(language, "continue")}
+            continueEnabled
             onContinue={() => go(7, "forward")}
           >
-            {DIETS.map((item, index) => (
-              <OptionCard
-                key={item.id}
-                index={index}
-                title={t(language, item.key)}
-                selected={answers.diet === item.id}
-                colors={colors}
-                onPress={() => patch({ diet: item.id })}
-              />
-            ))}
-          </ChoiceScreen>
+            <StayOnTrackChart
+              traditionalLabel={t(language, "traditionalDiet")}
+              pelicanLabel={t(language, "pelican")}
+              month1={t(language, "month1")}
+              month6={t(language, "month6")}
+              weightLabel={t(language, "yourWeight")}
+            />
+            <Text style={styles.caption}>{t(language, "stayOnTrackCaption")}</Text>
+          </ChoiceLayout>
         ) : null}
         {step === 7 ? (
-          <ChoiceScreen
-            title={t(language, "accomplishTitle")}
-            subtitle={t(language, "accomplishSubtitle")}
-            colors={colors}
-            enabled={Boolean(answers.accomplish)}
-            continueLabel={t(language, "continue")}
+          <HeightScreen
+            language={language}
+            answers={answers}
+            onChange={patch}
             onContinue={() => go(8, "forward")}
-          >
-            {(
-              [
-                ["healthier", "healthier", "🌿"],
-                ["energy", "energy", "⚡"],
-                ["body", "body", "✧"],
-              ] as const
-            ).map(([value, key, icon], index) => (
-              <OptionCard
-                key={value}
-                index={index}
-                title={t(language, key)}
-                selected={answers.accomplish === value}
-                colors={colors}
-                onPress={() => patch({ accomplish: value })}
-                leading={
-                  <BounceIcon active={answers.accomplish === value} glyph={icon} />
-                }
-              />
-            ))}
-          </ChoiceScreen>
+          />
         ) : null}
         {step === 8 ? (
-          <ChoiceScreen
-            title={t(language, "potentialTitle")}
-            subtitle={t(language, "potentialSubtitle")}
-            colors={colors}
-            enabled
-            continueLabel={t(language, "continue")}
+          <WeightScreen
+            language={language}
+            answers={answers}
+            onChange={patch}
             onContinue={() => go(9, "forward")}
-          >
-            <PotentialGraph colors={colors} />
-          </ChoiceScreen>
+          />
         ) : null}
         {step === 9 ? (
-          <TrustScreen
+          <DobScreen
             language={language}
-            colors={colors}
+            answers={answers}
+            onChange={patch}
             onContinue={() => go(10, "forward")}
           />
         ) : null}
         {step === 10 ? (
-          <NotifyScreen
-            language={language}
-            colors={colors}
-            onAllow={async () => {
-              const granted = await requestDailyReminderPermission();
-              patch({ notificationsEnabled: granted });
-              go(11, "forward");
-            }}
-            onSkip={() => {
-              patch({ notificationsEnabled: false });
-              go(11, "forward");
-            }}
-          />
+          <ChoiceLayout title={t(language, "trainerTitle")} hideContinue>
+            <OptionCard
+              title={t(language, "yes")}
+              selected={answers.worksWithTrainer === true}
+              onPress={() => selectAndAdvance("worksWithTrainer", true, 11)}
+              leading={<Text style={styles.icon}>👍</Text>}
+            />
+            <OptionCard
+              title={t(language, "no")}
+              selected={answers.worksWithTrainer === false}
+              onPress={() => selectAndAdvance("worksWithTrainer", false, 11)}
+              leading={<Text style={styles.icon}>👎</Text>}
+            />
+          </ChoiceLayout>
         ) : null}
         {step === 11 ? (
-          <PrefsScreen
-            language={language}
-            colors={colors}
-            answers={answers}
-            onChange={patch}
-            onContinue={() => go(12, "forward")}
-          />
+          <ChoiceLayout
+            title={t(language, "goalTitle")}
+            subtitle={t(language, "goalSubtitle")}
+            hideContinue
+          >
+            {(
+              [
+                ["lose", "loseWeight", "↓"],
+                ["maintain", "maintain", "−"],
+                ["gain", "gainWeight", "↑"],
+              ] as const
+            ).map(([value, key, icon]) => (
+              <OptionCard
+                key={value}
+                title={t(language, key)}
+                selected={answers.goal === value}
+                onPress={() => {
+                  const desired =
+                    value === "maintain"
+                      ? answers.weightKg
+                      : value === "gain"
+                        ? round1(answers.weightKg + 4)
+                        : round1(Math.max(40, answers.weightKg - 4));
+                  patch({ goal: value as Goal, desiredWeightKg: desired });
+                  setTimeout(() => go(12, "forward"), 280);
+                }}
+                leading={<Text style={styles.icon}>{icon}</Text>}
+              />
+            ))}
+          </ChoiceLayout>
         ) : null}
         {step === 12 ? (
-          <CommitScreen
+          <DesiredWeightScreen
             language={language}
-            onCommitted={() => {
-              patch({ committed: true });
-              go(13, "forward");
-            }}
+            answers={answers}
+            onChange={patch}
+            onContinue={() => go(13, "forward")}
           />
         ) : null}
         {step === 13 ? (
-          <PlanScreen
+          <RealisticScreen
             language={language}
-            colors={colors}
             answers={answers}
-            plan={plan}
-            onPlan={setPlan}
-            onContinue={() => go(14, "forward")}
+            onContinue={() =>
+              go(answers.goal === "maintain" ? 15 : 14, "forward")
+            }
           />
         ) : null}
         {step === 14 ? (
+          <SpeedScreen
+            language={language}
+            answers={answers}
+            onChange={patch}
+            onContinue={() => go(15, "forward")}
+          />
+        ) : null}
+        {step === 15 ? (
+          <ChoiceLayout
+            title={
+              answers.goal === "gain"
+                ? t(language, "compareGainTitle")
+                : answers.goal === "maintain"
+                  ? t(language, "compareMaintainTitle")
+                  : t(language, "compareTitle")
+            }
+            continueLabel={t(language, "continue")}
+            continueEnabled
+            onContinue={() => go(16, "forward")}
+          >
+            <ComparisonBars
+              leftLabel={t(language, "withoutPelican")}
+              rightLabel={t(language, "withPelican")}
+            />
+            <Text style={styles.caption}>{t(language, "compareCaption")}</Text>
+          </ChoiceLayout>
+        ) : null}
+        {step === 16 ? (
+          <ChoiceLayout title={t(language, "obstaclesTitle")} hideContinue>
+            {BLOCKERS.map((item) => (
+              <OptionCard
+                key={item.id}
+                title={t(language, item.key)}
+                selected={answers.blockers[0] === item.id}
+                onPress={() => {
+                  patch({ blockers: [item.id] });
+                  setTimeout(() => go(17, "forward"), 280);
+                }}
+                leading={<Text style={styles.icon}>{item.icon}</Text>}
+              />
+            ))}
+          </ChoiceLayout>
+        ) : null}
+        {step === 17 ? (
+          <ChoiceLayout title={t(language, "dietTitle")} hideContinue>
+            {DIETS.map((item) => (
+              <OptionCard
+                key={item.id}
+                title={t(language, item.key)}
+                selected={answers.diet === item.id}
+                onPress={() => selectAndAdvance("diet", item.id, 18)}
+                leading={<Text style={styles.icon}>{item.icon}</Text>}
+              />
+            ))}
+          </ChoiceLayout>
+        ) : null}
+        {step === 18 ? (
+          <ChoiceLayout title={t(language, "accomplishTitle")} hideContinue>
+            {ACCOMPLISH.map((item) => (
+              <OptionCard
+                key={item.id}
+                title={t(language, item.key)}
+                selected={answers.accomplish === item.id}
+                onPress={() => selectAndAdvance("accomplish", item.id, 19)}
+                leading={<Text style={styles.icon}>{item.icon}</Text>}
+              />
+            ))}
+          </ChoiceLayout>
+        ) : null}
+        {step === 19 ? (
+          <ChoiceLayout
+            title={t(language, "potentialTitle")}
+            continueLabel={t(language, "continue")}
+            continueEnabled
+            onContinue={() => go(20, "forward")}
+          >
+            <PotentialChart
+              d3={t(language, "days3")}
+              d7={t(language, "days7")}
+              d30={t(language, "days30")}
+            />
+          </ChoiceLayout>
+        ) : null}
+        {step === 20 ? (
+          <ThankYouScreen
+            language={language}
+            notifyOpen={notifyOpen}
+            onOpenNotify={() => setNotifyOpen(true)}
+            onAllow={async () => {
+              const granted = await requestDailyReminderPermission();
+              patch({ notificationsEnabled: granted });
+              setNotifyOpen(false);
+              go(21, "forward");
+            }}
+            onDeny={() => {
+              patch({ notificationsEnabled: false });
+              setNotifyOpen(false);
+              go(21, "forward");
+            }}
+          />
+        ) : null}
+        {step === 21 ? (
+          <BurnScreen
+            language={language}
+            onPick={(value) => {
+              patch({ addCalorieBurn: value });
+              go(22, "forward");
+            }}
+          />
+        ) : null}
+        {step === 22 ? (
+          <RolloverScreen
+            language={language}
+            onPick={(value) => {
+              patch({ rolloverCalories: value });
+              go(23, "forward");
+            }}
+          />
+        ) : null}
+        {step === 23 ? (
+          <SocialScreen
+            language={language}
+            onContinue={() => go(24, "forward")}
+          />
+        ) : null}
+        {step === 24 ? (
+          <ReferralScreen
+            language={language}
+            value={answers.referralCode}
+            onChange={(referralCode) => patch({ referralCode })}
+            onContinue={() => go(25, "forward")}
+          />
+        ) : null}
+        {step === 25 ? (
+          <CommitScreen
+            language={language}
+            answers={answers}
+            plan={plan ?? generateCustomPlan(answers)}
+            onCommitted={() => {
+              patch({ committed: true });
+              go(26, "forward");
+            }}
+          />
+        ) : null}
+        {step === 26 ? (
+          <LoadingScreen
+            language={language}
+            answers={answers}
+            onDone={(next) => {
+              setPlan(next);
+              go(27, "forward");
+            }}
+          />
+        ) : null}
+        {step === 27 ? (
+          <PlanScreen
+            language={language}
+            answers={answers}
+            plan={plan ?? generateCustomPlan(answers)}
+            onContinue={() => go(28, "forward")}
+          />
+        ) : null}
+        {step === 28 ? (
           <AuthScreen
             language={language}
-            colors={colors}
-            mode={authMode}
-            onMode={setAuthMode}
+            answers={answers}
+            onChange={patch}
             onFinish={finish}
           />
         ) : null}
@@ -387,7 +584,6 @@ export function OnboardingFlow({
       <LanguageSheet
         visible={languageOpen}
         language={language}
-        colors={colors}
         onClose={() => setLanguageOpen(false)}
         onSelect={(code: LanguageCode) => patch({ language: code })}
       />
@@ -395,52 +591,7 @@ export function OnboardingFlow({
   );
 }
 
-function ChoiceScreen({
-  title,
-  subtitle,
-  colors,
-  enabled,
-  continueLabel,
-  onContinue,
-  skipLabel,
-  onSkip,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  colors: ThemeColors;
-  enabled: boolean;
-  continueLabel: string;
-  onContinue: () => void;
-  skipLabel?: string;
-  onSkip?: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.title, { color: colors.label }]}>{title}</Text>
-        <Text style={[styles.subtitle, { color: colors.secondary }]}>{subtitle}</Text>
-        <View style={styles.stack}>{children}</View>
-      </ScrollView>
-      <View style={styles.footer}>
-        {skipLabel && onSkip ? (
-          <Pressable onPress={onSkip} style={styles.skip}>
-            <Text style={[styles.skipLabel, { color: colors.secondary }]}>{skipLabel}</Text>
-          </Pressable>
-        ) : null}
-        <ContinueButton
-          label={continueLabel}
-          enabled={enabled}
-          colors={colors}
-          onPress={onContinue}
-        />
-      </View>
-    </View>
-  );
-}
-
-function SplashScreen({
+function LandingScreen({
   language,
   onStart,
   onSignIn,
@@ -451,261 +602,316 @@ function SplashScreen({
   onSignIn: () => void;
   onOpenLanguage: () => void;
 }) {
-  const logo = useAnimatedValue(0);
-  const headline = useAnimatedValue(0);
-  const cta = useAnimatedValue(0);
-
-  useEffect(() => {
-    Animated.timing(logo, {
-      toValue: 1,
-      duration: 420,
-      easing: EASE_OUT,
-      useNativeDriver: true,
-    }).start();
-    Animated.timing(headline, {
-      toValue: 1,
-      delay: 120,
-      duration: 420,
-      easing: EASE_OUT,
-      useNativeDriver: true,
-    }).start();
-    Animated.timing(cta, {
-      toValue: 1,
-      delay: 240,
-      duration: 420,
-      easing: EASE_OUT,
-      useNativeDriver: true,
-    }).start();
-  }, [cta, headline, logo]);
-
   return (
-    <View style={styles.splash}>
-      <AnimatedBackdrop />
-      <Pressable onPress={onOpenLanguage} style={styles.langChip}>
-        <Text style={styles.langChipLabel}>{languageLabel(language)}</Text>
-      </Pressable>
-      <View style={styles.splashBody}>
-        <Animated.View
-          style={{
-            opacity: logo,
-            transform: [
-              {
-                scale: logo.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.9, 1],
-                }),
-              },
-            ],
-          }}
-        >
-          <Image source={pelicanLogo} style={styles.splashLogo} />
-        </Animated.View>
-        <Animated.Text
-          style={[
-            styles.splashHeadline,
-            {
-              opacity: headline,
-              transform: [
-                {
-                  translateY: headline.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [16, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          {t(language, "splashHeadline")}
-        </Animated.Text>
+    <View style={styles.landing}>
+      <View style={styles.landingTop}>
+        <Pressable onPress={onOpenLanguage} style={styles.langChip}>
+          <Text style={styles.langFlag}>{languageFlag(language)}</Text>
+          <Text style={styles.langCode}>{languageShort(language)}</Text>
+        </Pressable>
+        <View style={styles.mockWrap}>
+          <PhoneMockup />
+        </View>
       </View>
-      <Animated.View
-        style={[
-          styles.splashFooter,
-          {
-            opacity: cta,
-            transform: [
-              {
-                translateY: cta.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [18, 0],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
+      <View style={styles.landingPanel}>
+        <Text style={styles.landingTitle}>{t(language, "splashHeadline")}</Text>
         <Pressable
           onPressIn={() => void hapticLight()}
           onPress={onStart}
-          style={styles.splashCta}
+          style={({ pressed }) => [
+            styles.landingCta,
+            pressed ? { transform: [{ scale: 0.97 }] } : null,
+          ]}
         >
-          <Text style={styles.splashCtaLabel}>{t(language, "getStarted")}</Text>
+          <Text style={styles.landingCtaLabel}>{t(language, "getStarted")}</Text>
         </Pressable>
         <Pressable onPress={onSignIn}>
-          <Text style={styles.signInLink}>{t(language, "alreadyAccount")}</Text>
+          <Text style={styles.signInLine}>
+            {t(language, "alreadyAccount")}{" "}
+            <Text style={styles.signInLink}>{t(language, "signIn")}</Text>
+          </Text>
         </Pressable>
-      </Animated.View>
+      </View>
     </View>
   );
 }
 
-function HearRow({
-  index,
-  icon,
-  title,
-  selected,
-  colors,
-  onPress,
-}: {
-  index: number;
-  icon: string;
-  title: string;
-  selected: boolean;
-  colors: ThemeColors;
-  onPress: () => void;
-}) {
-  const iconScale = useAnimatedValue(1);
-  useEffect(() => {
-    if (selected) {
-      iconScale.setValue(0.8);
-      Animated.sequence([springTo(iconScale, 1.18), springTo(iconScale, 1)]).start();
-    }
-  }, [iconScale, selected]);
-
-  return (
-    <OptionCard
-      index={index}
-      title={title}
-      selected={selected}
-      colors={colors}
-      onPress={onPress}
-      leading={
-        <Animated.Text
-          style={[
-            styles.hearIcon,
-            {
-              color: selected ? colors.selectedLabel : colors.label,
-              transform: [{ scale: iconScale }],
-            },
-          ]}
-        >
-          {icon}
-        </Animated.Text>
-      }
-    />
-  );
-}
-
-function BounceIcon({ active, glyph }: { active: boolean; glyph: string }) {
-  const scale = useAnimatedValue(1);
-  useEffect(() => {
-    if (!active) {
-      return;
-    }
-    scale.setValue(0.86);
-    Animated.sequence([springTo(scale, 1.2), springTo(scale, 1)]).start();
-  }, [active, scale]);
-  return (
-    <Animated.Text style={[styles.bounceIcon, { transform: [{ scale }] }]}>
-      {glyph}
-    </Animated.Text>
-  );
-}
-
-function TrustScreen({
+function HeightScreen({
   language,
-  colors,
+  answers,
+  onChange,
   onContinue,
 }: {
   language: LanguageCode;
-  colors: ThemeColors;
+  answers: OnboardingAnswers;
+  onChange: (partial: Partial<OnboardingAnswers>) => void;
   onContinue: () => void;
 }) {
-  const halo = useAnimatedValue(0);
-  const copy = useAnimatedValue(0);
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(halo, {
-          toValue: 1,
-          duration: 1600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(halo, {
-          toValue: 0,
-          duration: 1600,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    Animated.timing(copy, {
-      toValue: 1,
-      delay: 180,
-      duration: 520,
-      easing: EASE_OUT,
-      useNativeDriver: true,
-    }).start();
-    return () => loop.stop();
-  }, [copy, halo]);
+  const imperial = cmToFeetInches(answers.heightCm);
+  const feetItems = useMemo(
+    () => Array.from({ length: 5 }, (_, index) => `${index + 3} ft`),
+    [],
+  );
+  const inchItems = useMemo(
+    () => Array.from({ length: 12 }, (_, index) => `${index} in`),
+    [],
+  );
+  const cmItems = useMemo(
+    () => Array.from({ length: 111 }, (_, index) => `${index + 120} cm`),
+    [],
+  );
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.trustBody}>
-        <View style={styles.haloWrap}>
-          <Animated.View
-            style={[
-              styles.halo,
-              {
-                backgroundColor: `${colors.accent}33`,
-                opacity: halo.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.45, 0.85],
-                }),
-                transform: [
-                  {
-                    scale: halo.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.96, 1.05],
-                    }),
-                  },
-                ],
-              },
-            ]}
+    <ChoiceLayout
+      title={t(language, "heightTitle")}
+      subtitle={t(language, "heightSubtitle")}
+      continueLabel={t(language, "continue")}
+      continueEnabled
+      onContinue={onContinue}
+    >
+      <SegmentedToggle<HeightUnit>
+        value={answers.heightUnit}
+        options={[
+          { id: "imperial", label: t(language, "ftIn") },
+          { id: "metric", label: t(language, "cm") },
+        ]}
+        onChange={(heightUnit) => onChange({ heightUnit })}
+      />
+      {answers.heightUnit === "imperial" ? (
+        <View style={styles.wheels}>
+          <WheelPicker
+            items={feetItems}
+            value={`${imperial.feet} ft`}
+            onChange={(value) => {
+              const feet = Number(value.replace(" ft", ""));
+              onChange({ heightCm: feetInchesToCm(feet, imperial.inches) });
+            }}
           />
-          <Image source={pelicanLogo} style={styles.trustLogo} />
+          <WheelPicker
+            items={inchItems}
+            value={`${imperial.inches} in`}
+            onChange={(value) => {
+              const inches = Number(value.replace(" in", ""));
+              onChange({ heightCm: feetInchesToCm(imperial.feet, inches) });
+            }}
+          />
         </View>
-        <Animated.View
-          style={{
-            opacity: copy,
-            transform: [
-              {
-                translateY: copy.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [12, 0],
-                }),
-              },
-            ],
+      ) : (
+        <WheelPicker
+          items={cmItems}
+          value={`${Math.round(answers.heightCm)} cm`}
+          onChange={(value) =>
+            onChange({ heightCm: Number(value.replace(" cm", "")) })
+          }
+        />
+      )}
+    </ChoiceLayout>
+  );
+}
+
+function WeightScreen({
+  language,
+  answers,
+  onChange,
+  onContinue,
+}: {
+  language: LanguageCode;
+  answers: OnboardingAnswers;
+  onChange: (partial: Partial<OnboardingAnswers>) => void;
+  onContinue: () => void;
+}) {
+  const unit = answers.weightUnit;
+  const display = displayWeightValue(answers.weightKg, unit);
+  const min = unit === "lbs" ? 80 : 35;
+  const max = unit === "lbs" ? 400 : 180;
+
+  return (
+    <ChoiceLayout
+      title={t(language, "weightTitle")}
+      continueLabel={t(language, "continue")}
+      continueEnabled
+      onContinue={onContinue}
+    >
+      <SegmentedToggle<WeightUnit>
+        value={unit}
+        options={[
+          { id: "lbs", label: t(language, "lbs") },
+          { id: "kg", label: t(language, "kg") },
+        ]}
+        onChange={(weightUnit) => onChange({ weightUnit })}
+      />
+      <Text style={styles.bigValue}>
+        {display.toFixed(1)} {unit}
+      </Text>
+      <RulerPicker
+        min={min}
+        max={max}
+        step={0.1}
+        value={display}
+        onChange={(value) =>
+          onChange({
+            weightKg: unit === "lbs" ? round1(lbsToKg(value)) : round1(value),
+          })
+        }
+      />
+    </ChoiceLayout>
+  );
+}
+
+function DobScreen({
+  language,
+  answers,
+  onChange,
+  onContinue,
+}: {
+  language: LanguageCode;
+  answers: OnboardingAnswers;
+  onChange: (partial: Partial<OnboardingAnswers>) => void;
+  onContinue: () => void;
+}) {
+  const parsed = parseBirth(answers.birthDate);
+  const years = useMemo(
+    () => Array.from({ length: 70 }, (_, index) => String(2013 - index)),
+    [],
+  );
+  const days = useMemo(
+    () =>
+      Array.from(
+        { length: daysInMonth(parsed.year, parsed.monthIndex) },
+        (_, index) => String(index + 1),
+      ),
+    [parsed.monthIndex, parsed.year],
+  );
+
+  return (
+    <ChoiceLayout
+      title={t(language, "dobTitle")}
+      continueLabel={t(language, "continue")}
+      continueEnabled
+      onContinue={onContinue}
+    >
+      <View style={styles.wheels}>
+        <WheelPicker
+          items={MONTHS}
+          value={MONTHS[parsed.monthIndex] ?? "March"}
+          onChange={(value) => {
+            const monthIndex = MONTHS.indexOf(value);
+            onChange({
+              birthDate: toBirthDate(parsed.year, monthIndex, parsed.day),
+            });
           }}
-        >
-          <Text style={[styles.title, { color: colors.label, textAlign: "center" }]}>
-            {t(language, "trustTitle")}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.secondary, textAlign: "center" }]}>
-            {t(language, "trustBody")}
-          </Text>
-          <Text style={[styles.privacy, { color: colors.label }]}>
-            {t(language, "trustPrivacy")}
-          </Text>
-        </Animated.View>
+        />
+        <WheelPicker
+          items={days}
+          value={String(Math.min(parsed.day, days.length))}
+          onChange={(value) =>
+            onChange({
+              birthDate: toBirthDate(parsed.year, parsed.monthIndex, Number(value)),
+            })
+          }
+        />
+        <WheelPicker
+          items={years}
+          value={String(parsed.year)}
+          onChange={(value) =>
+            onChange({
+              birthDate: toBirthDate(Number(value), parsed.monthIndex, parsed.day),
+            })
+          }
+        />
+      </View>
+    </ChoiceLayout>
+  );
+}
+
+function DesiredWeightScreen({
+  language,
+  answers,
+  onChange,
+  onContinue,
+}: {
+  language: LanguageCode;
+  answers: OnboardingAnswers;
+  onChange: (partial: Partial<OnboardingAnswers>) => void;
+  onContinue: () => void;
+}) {
+  const unit = answers.weightUnit;
+  const display = displayWeightValue(answers.desiredWeightKg, unit);
+  const min = unit === "lbs" ? 80 : 35;
+  const max = unit === "lbs" ? 400 : 180;
+  const goalLabel =
+    answers.goal === "gain"
+      ? t(language, "gainWeightGoal")
+      : answers.goal === "maintain"
+        ? t(language, "maintainGoal")
+        : t(language, "loseWeightGoal");
+
+  return (
+    <ChoiceLayout
+      title={t(language, "desiredTitle")}
+      continueLabel={t(language, "continue")}
+      continueEnabled
+      onContinue={onContinue}
+    >
+      <Text style={styles.goalEyebrow}>{goalLabel}</Text>
+      <Text style={styles.bigValue}>
+        {display.toFixed(1)} {unit}
+      </Text>
+      <RulerPicker
+        min={min}
+        max={max}
+        step={0.1}
+        value={display}
+        onChange={(value) =>
+          onChange({
+            desiredWeightKg:
+              unit === "lbs" ? round1(lbsToKg(value)) : round1(value),
+          })
+        }
+      />
+    </ChoiceLayout>
+  );
+}
+
+function RealisticScreen({
+  language,
+  answers,
+  onContinue,
+}: {
+  language: LanguageCode;
+  answers: OnboardingAnswers;
+  onContinue: () => void;
+}) {
+  const delta = formatWeight(
+    Math.abs(answers.desiredWeightKg - answers.weightKg),
+    answers.weightUnit,
+  );
+  const template =
+    answers.goal === "gain"
+      ? t(language, "realisticGain")
+      : answers.goal === "maintain"
+        ? t(language, "realisticMaintain")
+        : t(language, "realisticLose");
+  const [before, after] = template.split("{delta}");
+
+  return (
+    <View style={styles.interstitial}>
+      <View style={styles.interstitialBody}>
+        <Text style={onboardingText.title}>
+          {before}
+          {answers.goal === "maintain" ? null : (
+            <Text style={styles.peach}>{delta}</Text>
+          )}
+          {after ?? ""}
+        </Text>
+        <Text style={[onboardingText.subtitle, { marginTop: 16 }]}>
+          {t(language, "realisticSubtitle")}
+        </Text>
       </View>
       <View style={styles.footer}>
         <ContinueButton
           label={t(language, "continue")}
           enabled
-          colors={colors}
           onPress={onContinue}
         />
       </View>
@@ -713,221 +919,403 @@ function TrustScreen({
   );
 }
 
-function NotifyScreen({
+function SpeedScreen({
   language,
-  colors,
-  onAllow,
-  onSkip,
-}: {
-  language: LanguageCode;
-  colors: ThemeColors;
-  onAllow: () => void;
-  onSkip: () => void;
-}) {
-  const preview = useAnimatedValue(0);
-  useEffect(() => {
-    springTo(preview, 1, { friction: 8, tension: 70 }).start();
-  }, [preview]);
-
-  return (
-    <View style={styles.screen}>
-      <Animated.View
-        style={[
-          styles.notifyCard,
-          {
-            backgroundColor: colors.card,
-            opacity: preview,
-            transform: [
-              {
-                translateY: preview.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-20, 0],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        <Image source={pelicanLogo} style={styles.notifyLogo} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.notifyTitle, { color: colors.label }]}>
-            {t(language, "notifyPreviewTitle")}
-          </Text>
-          <Text style={[styles.notifyBody, { color: colors.secondary }]}>
-            {t(language, "notifyPreviewBody")}
-          </Text>
-        </View>
-      </Animated.View>
-      <Text style={[styles.title, { color: colors.label }]}>{t(language, "notifyTitle")}</Text>
-      <Text style={[styles.subtitle, { color: colors.secondary }]}>
-        {t(language, "notifyBody")}
-      </Text>
-      <View style={{ flex: 1 }} />
-      <View style={styles.footer}>
-        <ContinueButton
-          label={t(language, "allow")}
-          enabled
-          colors={colors}
-          onPress={onAllow}
-        />
-        <Pressable onPress={onSkip} style={styles.skip}>
-          <Text style={[styles.skipLabel, { color: colors.secondary }]}>
-            {t(language, "notNow")}
-          </Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-function PrefsScreen({
-  language,
-  colors,
   answers,
   onChange,
   onContinue,
 }: {
   language: LanguageCode;
-  colors: ThemeColors;
   answers: OnboardingAnswers;
   onChange: (partial: Partial<OnboardingAnswers>) => void;
   onContinue: () => void;
 }) {
-  const enabled =
-    answers.addCalorieBurn !== null && answers.rolloverCalories !== null;
+  const min = 0.1;
+  const max = answers.goal === "gain" ? 0.6 : 1.0;
+  const pace = Math.min(max, Math.max(min, answers.paceKgPerWeek));
+  const displayPace =
+    answers.weightUnit === "lbs" ? round1(kgToLbs(pace)) : round1(pace);
+  const unit = answers.weightUnit;
+  const sex = answers.sex ?? "female";
+  const workouts = answers.workouts ?? "3-5";
+  const age = ageFromBirthDate(answers.birthDate);
+  const bmr = mifflinStJeorBmr({
+    sex,
+    weightKg: answers.weightKg,
+    heightCm: answers.heightCm,
+    age,
+  });
+  const tdee = estimateTdee(bmr, workouts);
+  const calories = dailyCaloriesForPace({
+    tdee,
+    goal: answers.goal ?? "lose",
+    paceKgPerWeek: pace,
+    sex,
+  });
+  const months = monthsToReachGoal({
+    currentKg: answers.weightKg,
+    desiredKg: answers.desiredWeightKg,
+    paceKgPerWeek: pace,
+  });
+  const fast = pace >= max - 0.15;
+  const monthsLabel =
+    months >= 1
+      ? `${months} ${months === 1 ? "month" : "months"}`
+      : `${Math.max(7, Math.round(months * 30))} days`;
 
   return (
-    <ChoiceScreen
-      title={t(language, "prefsTitle")}
-      subtitle={t(language, "prefsSubtitle")}
-      colors={colors}
-      enabled={enabled}
+    <ChoiceLayout
+      title={t(language, "speedTitle")}
       continueLabel={t(language, "continue")}
+      continueEnabled
       onContinue={onContinue}
     >
-      <PrefCard
-        title={t(language, "burnTitle")}
-        body={t(language, "burnBody")}
-        value={answers.addCalorieBurn}
-        colors={colors}
-        yes={t(language, "yes")}
-        no={t(language, "no")}
-        onChange={(value) => onChange({ addCalorieBurn: value })}
-      />
-      <PrefCard
-        title={t(language, "rolloverTitle")}
-        body={t(language, "rolloverBody")}
-        value={answers.rolloverCalories}
-        colors={colors}
-        yes={t(language, "yes")}
-        no={t(language, "no")}
-        onChange={(value) => onChange({ rolloverCalories: value })}
-      />
-      <View style={styles.previewPills}>
-        <View style={[styles.previewPill, { backgroundColor: colors.card }]}>
-          <Text style={{ color: colors.label, fontWeight: "700" }}>
-            {answers.addCalorieBurn
-              ? t(language, "previewBurnOn")
-              : t(language, "previewBurnOff")}
-          </Text>
-        </View>
-        <View style={[styles.previewPill, { backgroundColor: colors.card }]}>
-          <Text style={{ color: colors.label, fontWeight: "700" }}>
-            {answers.rolloverCalories
-              ? t(language, "previewRollOn")
-              : t(language, "previewRollOff")}
-          </Text>
-        </View>
+      <View style={styles.speedIcons}>
+        <SpeedAnchor label={t(language, "slow")} glyph="🦥" active={pace <= 0.3} />
+        <SpeedAnchor
+          label={t(language, "recommended")}
+          glyph="🐇"
+          active={pace > 0.3 && pace < 0.8}
+        />
+        <SpeedAnchor label={t(language, "fast")} glyph="🐆" active={pace >= 0.8} />
       </View>
-    </ChoiceScreen>
+      <Text style={styles.bigValue}>
+        {displayPace.toFixed(1)} {unit} / week
+      </Text>
+      <GoalSpeedSlider
+        min={min}
+        max={max}
+        value={pace}
+        onChange={(paceKgPerWeek) => onChange({ paceKgPerWeek })}
+      />
+      <Text style={styles.speedCopy}>
+        {tf(language, "reachGoalIn", { months: "" }).replace("{months}", "")}
+        <Text style={styles.peach}>{monthsLabel}</Text>
+      </Text>
+      <View style={styles.calorieCard}>
+        <Text style={styles.calorieCardText}>
+          {tf(language, "dailyCalorieGoal", { calories })}
+        </Text>
+      </View>
+      {fast ? (
+        <View style={styles.warning}>
+          <Text style={styles.warningIcon}>⚠️</Text>
+          <Text style={styles.warningText}>{t(language, "fastWarning")}</Text>
+        </View>
+      ) : null}
+    </ChoiceLayout>
   );
 }
 
-function PrefCard({
-  title,
-  body,
-  value,
-  colors,
-  yes,
-  no,
-  onChange,
+function SpeedAnchor({
+  label,
+  glyph,
+  active,
 }: {
-  title: string;
-  body: string;
-  value: boolean | null;
-  colors: ThemeColors;
-  yes: string;
-  no: string;
-  onChange: (value: boolean) => void;
+  label: string;
+  glyph: string;
+  active: boolean;
 }) {
   return (
-    <View style={[styles.prefCard, { backgroundColor: colors.card }]}>
-      <Text style={[styles.prefTitle, { color: colors.label }]}>{title}</Text>
-      <Text style={[styles.prefBody, { color: colors.secondary }]}>{body}</Text>
-      <View style={styles.segment}>
-        {[true, false].map((option) => {
-          const selected = value === option;
-          return (
-            <Pressable
-              key={String(option)}
-              onPress={() => {
-                void hapticSelection();
-                onChange(option);
-              }}
-              style={[
-                styles.segmentItem,
-                {
-                  backgroundColor: selected ? colors.selected : colors.fill,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  color: selected ? colors.selectedLabel : colors.label,
-                  fontWeight: "700",
-                }}
-              >
-                {option ? yes : no}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={styles.anchor}>
+      <Text style={[styles.anchorGlyph, active ? styles.anchorOn : null]}>{glyph}</Text>
+      <Text style={[styles.anchorLabel, active ? styles.anchorOn : null]}>{label}</Text>
     </View>
+  );
+}
+
+function ThankYouScreen({
+  language,
+  notifyOpen,
+  onOpenNotify,
+  onAllow,
+  onDeny,
+}: {
+  language: LanguageCode;
+  notifyOpen: boolean;
+  onOpenNotify: () => void;
+  onAllow: () => void;
+  onDeny: () => void;
+}) {
+  return (
+    <View style={styles.interstitial}>
+      <View style={styles.thankBody}>
+        <LinearGradient
+          colors={["#F4A6C8", "#8EB6F0"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.thankRing}
+        >
+          <View style={styles.thankInner}>
+            <Text style={styles.thankGlyph}>♡</Text>
+          </View>
+        </LinearGradient>
+        <Text style={styles.checkLine}>✓  {t(language, "allDone")}</Text>
+        <Text style={[onboardingText.title, { textAlign: "center" }]}>
+          {t(language, "thankYou")}
+        </Text>
+        <Text style={[onboardingText.subtitle, { textAlign: "center" }]}>
+          {t(language, "personalize")}
+        </Text>
+      </View>
+      <View style={styles.footer}>
+        <ContinueButton
+          label={t(language, "continue")}
+          enabled
+          onPress={onOpenNotify}
+        />
+      </View>
+      <NotificationPrompt
+        visible={notifyOpen}
+        title={t(language, "notifyTitle")}
+        body={t(language, "notifyBody")}
+        allowLabel={t(language, "allow")}
+        denyLabel={t(language, "dontAllow")}
+        onAllow={onAllow}
+        onDeny={onDeny}
+      />
+    </View>
+  );
+}
+
+function DualButtons({
+  noLabel,
+  yesLabel,
+  onPick,
+}: {
+  noLabel: string;
+  yesLabel: string;
+  onPick: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.dual}>
+      <Pressable
+        onPress={() => {
+          void hapticSelection();
+          onPick(false);
+        }}
+        style={({ pressed }) => [
+          styles.dualNo,
+          pressed ? { transform: [{ scale: 0.97 }] } : null,
+        ]}
+      >
+        <Text style={styles.dualNoLabel}>{noLabel}</Text>
+      </Pressable>
+      <Pressable
+        onPress={() => {
+          void hapticSelection();
+          onPick(true);
+        }}
+        style={({ pressed }) => [
+          styles.dualYes,
+          pressed ? { transform: [{ scale: 0.97 }] } : null,
+        ]}
+      >
+        <Text style={styles.dualYesLabel}>{yesLabel}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function BurnScreen({
+  language,
+  onPick,
+}: {
+  language: LanguageCode;
+  onPick: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.screenPad}>
+      <Text style={onboardingText.title}>{t(language, "burnTitle")}</Text>
+      <View style={styles.visualCard}>
+        <Text style={styles.visualTitle}>Morning Run</Text>
+        <Text style={styles.visualMeta}>32 min  ·  +320 cal</Text>
+        <View style={styles.visualRow}>
+          <Text style={styles.visualItem}>Yoga 20 min</Text>
+          <Text style={styles.peach}>+90 cal</Text>
+        </View>
+        <View style={styles.visualRow}>
+          <Text style={styles.visualItem}>Steps 12,430</Text>
+          <Text style={styles.peach}>+80 cal</Text>
+        </View>
+        <View style={styles.budget}>
+          <Text style={styles.budgetLabel}>Daily calorie budget</Text>
+          <Text style={styles.budgetValue}>2,500 → 2,990</Text>
+        </View>
+      </View>
+      <View style={{ flex: 1 }} />
+      <DualButtons
+        noLabel={t(language, "no")}
+        yesLabel={t(language, "yes")}
+        onPick={onPick}
+      />
+    </View>
+  );
+}
+
+function RolloverScreen({
+  language,
+  onPick,
+}: {
+  language: LanguageCode;
+  onPick: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.screenPad}>
+      <Text style={onboardingText.title}>{t(language, "rolloverTitle")}</Text>
+      <View style={styles.rollRow}>
+        <View style={styles.rollCard}>
+          <Text style={styles.rollEyebrow}>{t(language, "yesterday")}</Text>
+          <Text style={styles.rollValue}>150</Text>
+          <Text style={styles.rollMeta}>cal left</Text>
+        </View>
+        <Text style={styles.rollArrow}>→</Text>
+        <View style={[styles.rollCard, styles.rollCardOn]}>
+          <Text style={[styles.rollEyebrow, { color: "#FFFFFF" }]}>
+            {t(language, "todayLabel")}
+          </Text>
+          <Text style={[styles.rollValue, { color: "#FFFFFF" }]}>2,650</Text>
+          <Text style={[styles.rollMeta, { color: "rgba(255,255,255,0.72)" }]}>
+            +150 rollover
+          </Text>
+        </View>
+      </View>
+      <View style={{ flex: 1 }} />
+      <DualButtons
+        noLabel={t(language, "no")}
+        yesLabel={t(language, "yes")}
+        onPick={onPick}
+      />
+    </View>
+  );
+}
+
+function SocialScreen({
+  language,
+  onContinue,
+}: {
+  language: LanguageCode;
+  onContinue: () => void;
+}) {
+  const reviews = [
+    { name: "Maya R.", copy: t(language, "review1") },
+    { name: "Jordan P.", copy: t(language, "review2") },
+    { name: "Chris L.", copy: t(language, "review3") },
+  ];
+  return (
+    <ChoiceLayout
+      title={t(language, "socialTitle")}
+      continueLabel={t(language, "continue")}
+      continueEnabled
+      onContinue={onContinue}
+    >
+      <View style={styles.ratingBadge}>
+        <Text style={styles.stars}>★★★★★</Text>
+        <Text style={styles.ratingCopy}>{t(language, "ratings")}</Text>
+      </View>
+      {reviews.map((review) => (
+        <View key={review.name} style={styles.review}>
+          <Text style={styles.reviewName}>{review.name}</Text>
+          <Text style={styles.starsSmall}>★★★★★</Text>
+          <Text style={styles.reviewCopy}>{review.copy}</Text>
+        </View>
+      ))}
+    </ChoiceLayout>
+  );
+}
+
+function ReferralScreen({
+  language,
+  value,
+  onChange,
+  onContinue,
+}: {
+  language: LanguageCode;
+  value: string;
+  onChange: (value: string) => void;
+  onContinue: () => void;
+}) {
+  return (
+    <KeyboardAvoidingView
+      style={styles.screenPad}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <Text style={onboardingText.title}>{t(language, "referralTitle")}</Text>
+      <View style={styles.referralBox}>
+        <TextInput
+          value={value}
+          onChangeText={onChange}
+          placeholder={t(language, "referralPlaceholder")}
+          placeholderTextColor={onboarding.muted}
+          autoCapitalize="characters"
+          style={styles.referralInput}
+        />
+        <Pressable
+          onPress={() => {
+            void hapticLight();
+            onContinue();
+          }}
+          style={styles.submitChip}
+        >
+          <Text style={styles.submitLabel}>{t(language, "submit")}</Text>
+        </Pressable>
+      </View>
+      <View style={{ flex: 1 }} />
+      <View style={styles.footer}>
+        <ContinueButton
+          label={t(language, "continue")}
+          enabled
+          onPress={onContinue}
+        />
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 function CommitScreen({
   language,
+  answers,
+  plan,
   onCommitted,
 }: {
   language: LanguageCode;
+  answers: OnboardingAnswers;
+  plan: CustomPlan;
   onCommitted: () => void;
 }) {
   const darken = useAnimatedValue(0);
+  const delta = formatWeight(Math.abs(plan.weightDeltaKg), answers.weightUnit);
+  const date = formatPlanDate(plan.targetDate, language);
+  const summary =
+    answers.goal === "gain"
+      ? tf(language, "commitGain", { delta, date })
+      : answers.goal === "maintain"
+        ? tf(language, "commitMaintain", {
+            weight: formatWeight(answers.weightKg, answers.weightUnit),
+            date,
+          })
+        : tf(language, "commitLose", { delta, date });
 
   return (
-    <View style={[styles.screen, { backgroundColor: "#0B0B10" }]}>
+    <View style={styles.commitRoot}>
       <Animated.View
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
-          {
-            backgroundColor: "#050508",
-            opacity: darken,
-          },
+          { backgroundColor: "#000000", opacity: darken },
         ]}
       />
-      <Text style={[styles.title, { color: "#F5F5F7", textAlign: "center" }]}>
-        {t(language, "commitTitle")}
-      </Text>
+      <Text style={onboardingText.title}>{t(language, "commitTitle")}</Text>
+      <View style={styles.commitCard}>
+        <Text style={styles.commitCopy}>{summary}</Text>
+      </View>
       <View style={{ flex: 1, justifyContent: "center" }}>
-        <FingerprintHold
-          hint={t(language, "commitHint")}
+        <CommitHold
+          holdLabel={t(language, "commitHold")}
+          keepHolding={t(language, "keepHolding")}
+          almostThere={t(language, "almostThere")}
           committedLabel={t(language, "committed")}
-          onProgress={(value) => {
-            darken.setValue(value);
-          }}
+          onProgress={(value) => darken.setValue(value)}
           onCommitted={onCommitted}
         />
       </View>
@@ -935,216 +1323,197 @@ function CommitScreen({
   );
 }
 
-function GeneratingRing({
-  percent,
-  colors,
+function LoadingScreen({
+  language,
+  answers,
+  onDone,
 }: {
-  percent: number;
-  colors: ThemeColors;
+  language: LanguageCode;
+  answers: OnboardingAnswers;
+  onDone: (plan: CustomPlan) => void;
 }) {
-  const size = 148;
-  const stroke = 10;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (percent / 100) * circumference;
+  const [percent, setPercent] = useState(4);
+  const plan = useMemo(() => generateCustomPlan(answers), [answers]);
+  const onDoneRef = useRef(onDone);
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+  const checks = [
+    t(language, "calories"),
+    t(language, "carbs"),
+    t(language, "protein"),
+    t(language, "fats"),
+    t(language, "healthScore"),
+  ];
+  const visibleChecks = Math.min(
+    checks.length,
+    Math.floor(((percent - 4) / 96) * checks.length),
+  );
+
+  useEffect(() => {
+    let current = 4;
+    const timer = setInterval(() => {
+      current += 2;
+      setPercent(Math.min(100, current));
+      if (current >= 100) {
+        clearInterval(timer);
+        setTimeout(() => onDoneRef.current(plan), 420);
+      }
+    }, 48);
+    return () => clearInterval(timer);
+  }, [plan]);
 
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Svg width={size} height={size}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={colors.fill}
-          strokeWidth={stroke}
-          fill="none"
+    <View style={styles.screenPad}>
+      <Text style={styles.percent}>{percent}%</Text>
+      <Text style={onboardingText.title}>{t(language, "generatingTitle")}</Text>
+      <View style={styles.loadTrack}>
+        <LinearGradient
+          colors={[onboarding.peach, onboarding.ink]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.loadFill, { width: `${percent}%` }]}
         />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={colors.ink}
-          strokeWidth={stroke}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={offset}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
-      </Svg>
-      <Text style={[styles.percent, { color: colors.label, position: "absolute" }]}>
-        {percent}%
-      </Text>
+      </View>
+      <View style={styles.summaryCard}>
+        {checks.map((label, index) => (
+          <View key={label} style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>{label}</Text>
+            <Text style={styles.summaryCheck}>
+              {index < visibleChecks ? "✓" : ""}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 function PlanScreen({
   language,
-  colors,
   answers,
   plan,
-  onPlan,
   onContinue,
 }: {
   language: LanguageCode;
-  colors: ThemeColors;
   answers: OnboardingAnswers;
-  plan: CustomPlan | null;
-  onPlan: (plan: CustomPlan) => void;
+  plan: CustomPlan;
   onContinue: () => void;
 }) {
-  const [stage, setStage] = useState(0);
-  const [percent, setPercent] = useState(0);
-  const reveal = useAnimatedValue(plan ? 1 : 0);
-  const stages = useMemo(
-    () => [t(language, "analyzing"), t(language, "bmr"), t(language, "metabolism")],
-    [language],
-  );
+  const follow =
+    plan.goalKind === "gain"
+      ? t(language, "planFollowGain")
+      : plan.goalKind === "maintain"
+        ? t(language, "planFollowMaintain")
+        : t(language, "planFollowLose");
+  const info = [
+    [t(language, "infoWeight"), formatWeight(answers.weightKg, answers.weightUnit)],
+    [
+      t(language, "infoHeight"),
+      answers.heightUnit === "metric"
+        ? `${Math.round(answers.heightCm)} cm`
+        : `${cmToFeetInches(answers.heightCm).feet} ft ${cmToFeetInches(answers.heightCm).inches} in`,
+    ],
+    [
+      t(language, "infoGoal"),
+      plan.goalKind === "gain"
+        ? t(language, "gainWeight")
+        : plan.goalKind === "maintain"
+          ? t(language, "maintain")
+          : t(language, "loseWeight"),
+    ],
+    [
+      t(language, "infoActivity"),
+      answers.workouts === "6+"
+        ? t(language, "workouts6Hint")
+        : answers.workouts === "0-2"
+          ? t(language, "workouts02Hint")
+          : t(language, "workouts35Hint"),
+    ],
+  ] as const;
 
-  useEffect(() => {
-    if (plan) {
-      return;
-    }
-    let current = 0;
-    const timer = setInterval(() => {
-      current += 2;
-      setPercent(Math.min(100, current));
-      if (current === 34 || current === 68 || current === 100) {
-        setStage((value) => Math.min(3, value + 1));
-        void hapticSelection();
-      }
-      if (current >= 100) {
-        clearInterval(timer);
-        const next = generateCustomPlan(answers);
-        onPlan(next);
-        Animated.spring(reveal, {
-          toValue: 1,
-          friction: 8,
-          tension: 70,
-          useNativeDriver: true,
-        }).start();
-      }
-    }, 55);
-    return () => clearInterval(timer);
-  }, [answers, onPlan, plan, reveal]);
-
-  if (!plan) {
-    return (
-      <View style={styles.screen}>
-        <Text style={[styles.title, { color: colors.label }]}>
-          {t(language, "generatingTitle")}
-        </Text>
-        <View style={styles.generateWrap}>
-          <GeneratingRing percent={percent} colors={colors} />
-          <Text style={[styles.subtitle, { color: colors.secondary }]}>
-            {stages[Math.min(stage, 2)]}
-          </Text>
+  return (
+    <View style={styles.screenPad}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+        <Text style={onboardingText.title}>{plan.headline}</Text>
+        <Text style={onboardingText.subtitle}>{follow}</Text>
+        <ProjectedCurve losing={plan.goalKind !== "gain"} />
+        <View style={styles.planCard}>
+          <Text style={styles.planCardTitle}>{t(language, "dailyRecommendation")}</Text>
+          <Text style={styles.planCalories}>{plan.dailyCalories} cal</Text>
+          <View style={styles.macroRow}>
+            <MacroChip label={t(language, "protein")} value={`${plan.proteinGrams}g`} />
+            <MacroChip label={t(language, "carbs")} value={`${plan.carbGrams}g`} />
+            <MacroChip label={t(language, "fats")} value={`${plan.fatGrams}g`} />
+          </View>
         </View>
-        <View style={styles.stack}>
-          {stages.map((label, index) => (
-            <View key={label} style={styles.stageRow}>
-              <Text style={{ color: colors.label, fontSize: 16, fontWeight: "600" }}>
-                {label}
-              </Text>
-              <Text style={{ color: stage > index ? colors.green : colors.secondary }}>
-                {stage > index ? "✓" : "·"}
-              </Text>
+        <View style={styles.planCard}>
+          <Text style={styles.planCardTitle}>{t(language, "yourInfo")}</Text>
+          {info.map(([label, value]) => (
+            <View key={label} style={styles.infoRow}>
+              <Text style={styles.infoLabel}>{label}</Text>
+              <Text style={styles.infoValue}>{value}</Text>
             </View>
           ))}
         </View>
-      </View>
-    );
-  }
-
-  return (
-    <Animated.View
-      style={[
-        styles.screen,
-        {
-          opacity: reveal,
-          transform: [
-            {
-              scale: reveal.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0.96, 1],
-              }),
-            },
-          ],
-        },
-      ]}
-    >
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={[styles.eyebrow, { color: colors.secondary }]}>
-          {t(language, "planReady")}
-        </Text>
-        <Text style={[styles.title, { color: colors.label }]}>{plan.headline}</Text>
-        <View style={[styles.planCard, { backgroundColor: colors.card }]}>
-          <Text style={[styles.subtitle, { color: colors.secondary }]}>
-            {t(language, "dailyCalories")}
-          </Text>
-          <CountUp
-            value={plan.dailyCalories}
-            style={[styles.calorieValue, { color: colors.label }]}
-          />
-          <MacroRings
-            protein={plan.proteinGrams}
-            carbs={plan.carbGrams}
-            fat={plan.fatGrams}
-            colors={colors}
-          />
+        <View style={styles.planCard}>
+          <Text style={styles.planCardTitle}>{t(language, "benefitsTitle")}</Text>
+          {(
+            ["benefit1", "benefit2", "benefit3", "benefit4"] as const
+          ).map((key) => (
+            <Text key={key} style={styles.benefit}>
+              ✓  {t(language, key)}
+            </Text>
+          ))}
+        </View>
+        <View style={styles.pressStrip}>
+          <Text style={styles.pressEyebrow}>{t(language, "trustedBy")}</Text>
+          <Text style={styles.pressSeen}>{t(language, "asSeenIn")}</Text>
+          <Text style={styles.pressMarks}>FORBES   ·   WIRED   ·   TECHCRUNCH</Text>
         </View>
       </ScrollView>
       <View style={styles.footer}>
         <ContinueButton
-          label={t(language, "letsGo")}
+          label={t(language, "continue")}
           enabled
-          colors={colors}
           onPress={onContinue}
         />
       </View>
-    </Animated.View>
+    </View>
+  );
+}
+
+function MacroChip({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.macroChip}>
+      <Text style={styles.macroChipValue}>{value}</Text>
+      <Text style={styles.macroChipLabel}>{label}</Text>
+    </View>
   );
 }
 
 function AuthScreen({
   language,
-  colors,
-  mode,
-  onMode,
+  answers,
+  onChange,
   onFinish,
 }: {
   language: LanguageCode;
-  colors: ThemeColors;
-  mode: "choose" | "signup" | "signin";
-  onMode: (mode: "choose" | "signup" | "signin") => void;
+  answers: OnboardingAnswers;
+  onChange: (partial: Partial<OnboardingAnswers>) => void;
   onFinish: (session: AuthSession) => Promise<void>;
 }) {
-  const sheet = useAnimatedValue(0);
-  const form = useAnimatedValue(mode === "choose" ? 0 : 1);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    springTo(sheet, 1, { friction: 8, tension: 68 }).start();
-  }, [sheet]);
-
-  useEffect(() => {
-    Animated.timing(form, {
-      toValue: mode === "choose" ? 0 : 1,
-      duration: 240,
-      easing: EASE_OUT,
-      useNativeDriver: false,
-    }).start();
-  }, [form, mode]);
-
-  const formHeight = form.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 168],
-  });
-
   async function submitEmail() {
+    if (!answers.acceptedTerms) {
+      setError(t(language, "needTerms"));
+      return;
+    }
     if (!email.includes("@") || password.length < 6) {
       setError(t(language, "invalidEmail"));
       return;
@@ -1156,251 +1525,459 @@ function AuthScreen({
     });
   }
 
+  async function submitGoogle() {
+    if (!answers.acceptedTerms) {
+      setError(t(language, "needTerms"));
+      return;
+    }
+    await onFinish({
+      method: "google",
+      email: null,
+      signedInAt: new Date().toISOString(),
+    });
+  }
+
   return (
     <KeyboardAvoidingView
-      style={styles.screen}
+      style={styles.auth}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <Animated.View
-        style={[
-          styles.authSheet,
-          {
-            backgroundColor: colors.card,
-            opacity: sheet,
-            transform: [
-              {
-                translateY: sheet.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [36, 0],
-                }),
-              },
-            ],
-          },
+      <Image source={pelicanLogo} style={styles.authLogo} />
+      <Text style={[onboardingText.title, { textAlign: "center" }]}>
+        {t(language, "createAccount")}
+      </Text>
+      <Pressable
+        onPress={() => void submitGoogle()}
+        style={({ pressed }) => [
+          styles.authBtn,
+          pressed ? { transform: [{ scale: 0.97 }] } : null,
         ]}
       >
-        <Image source={pelicanLogo} style={styles.authLogo} />
-        <Text style={[styles.title, { color: colors.label, textAlign: "center" }]}>
-          {t(language, "authTitle")}
-        </Text>
-        <Text style={[styles.subtitle, { color: colors.secondary, textAlign: "center" }]}>
-          {t(language, "authSubtitle")}
-        </Text>
-        <Pressable
-          onPressIn={() => void hapticLight()}
-          onPress={() =>
-            void onFinish({
-              method: "google",
-              email: null,
-              signedInAt: new Date().toISOString(),
-            })
-          }
-          style={[styles.google, { backgroundColor: colors.ink }]}
-        >
-          <Text style={[styles.googleLabel, { color: colors.ctaLabel }]}>
-            {t(language, "google")}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onMode(mode === "signin" ? "signin" : "signup")}
-          style={[styles.emailBtn, { borderColor: colors.divider }]}
-        >
-          <Text style={{ color: colors.label, fontWeight: "700", fontSize: 16 }}>
-            {mode === "signin" ? t(language, "emailSignin") : t(language, "emailSignup")}
-          </Text>
-        </Pressable>
-        <Animated.View style={{ height: formHeight, overflow: "hidden" }}>
+        <Text style={styles.googleG}>G</Text>
+        <Text style={styles.authBtnLabel}>{t(language, "signInGoogle")}</Text>
+      </Pressable>
+      <Pressable
+        onPress={() => setEmailOpen((open) => !open)}
+        style={({ pressed }) => [
+          styles.authBtn,
+          pressed ? { transform: [{ scale: 0.97 }] } : null,
+        ]}
+      >
+        <Text style={styles.mailIcon}>✉</Text>
+        <Text style={styles.authBtnLabel}>{t(language, "signInEmail")}</Text>
+      </Pressable>
+      {emailOpen ? (
+        <View style={styles.emailForm}>
           <TextInput
             value={email}
             onChangeText={setEmail}
             placeholder={t(language, "email")}
-            placeholderTextColor={colors.secondary}
+            placeholderTextColor={onboarding.muted}
             autoCapitalize="none"
             keyboardType="email-address"
-            style={[styles.input, { color: colors.label, borderColor: colors.divider }]}
+            style={styles.input}
           />
           <TextInput
             value={password}
             onChangeText={setPassword}
             placeholder={t(language, "password")}
-            placeholderTextColor={colors.secondary}
+            placeholderTextColor={onboarding.muted}
             secureTextEntry
-            style={[styles.input, { color: colors.label, borderColor: colors.divider }]}
+            style={styles.input}
           />
-          {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
           <ContinueButton
-            label={mode === "signin" ? t(language, "signIn") : t(language, "signUp")}
+            label={t(language, "continue")}
             enabled
-            colors={colors}
             onPress={() => void submitEmail()}
           />
-        </Animated.View>
-        <Pressable
-          onPress={() => {
-            if (mode === "choose") {
-              onMode("signup");
-              return;
-            }
-            onMode(mode === "signin" ? "signup" : "signin");
-          }}
-        >
-          <Text style={[styles.authLink, { color: colors.accent }]}>
-            {mode === "signin" ? t(language, "needAccount") : t(language, "haveAccount")}
-          </Text>
-        </Pressable>
-      </Animated.View>
+        </View>
+      ) : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Checkbox
+        checked={answers.acceptedTerms}
+        label={t(language, "termsLabel")}
+        onPress={() => onChange({ acceptedTerms: !answers.acceptedTerms })}
+      />
+      <Checkbox
+        checked={answers.marketingOptIn}
+        label={t(language, "marketingLabel")}
+        onPress={() => onChange({ marketingOptIn: !answers.marketingOptIn })}
+      />
     </KeyboardAvoidingView>
   );
 }
 
+function Checkbox({
+  checked,
+  label,
+  onPress,
+}: {
+  checked: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} style={styles.checkRow}>
+      <View style={[styles.box, checked ? styles.boxOn : null]}>
+        {checked ? <Text style={styles.boxMark}>✓</Text> : null}
+      </View>
+      <Text style={styles.checkLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  screen: { flex: 1, paddingHorizontal: 24 },
-  scroll: { paddingBottom: 24, gap: 12 },
-  title: {
-    fontSize: 34,
-    fontWeight: "700",
-    letterSpacing: -1.15,
-    lineHeight: 40,
+  root: { flex: 1, backgroundColor: onboarding.canvas },
+  icon: { fontSize: 18, color: onboarding.ink, fontWeight: "700" },
+  caption: {
     marginTop: 8,
+    fontSize: 14,
+    lineHeight: 20,
+    color: onboarding.subtitle,
+    textAlign: "center",
   },
-  subtitle: {
-    marginTop: 8,
-    marginBottom: 18,
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  stack: { gap: 12 },
-  footer: { paddingBottom: 18, gap: 10 },
-  skip: { alignItems: "center", paddingVertical: 6 },
-  skipLabel: { fontSize: 15, fontWeight: "600" },
-  sexRow: { flexDirection: "row", gap: 12 },
-  sexCard: { flex: 1 },
-  sexGlyph: { fontSize: 28 },
-  splash: { flex: 1, paddingHorizontal: 24, paddingTop: 12 },
+  landing: { flex: 1, backgroundColor: onboarding.canvas },
+  landingTop: { flex: 1, paddingTop: 8 },
   langChip: {
     alignSelf: "flex-end",
-    backgroundColor: "rgba(255,255,255,0.12)",
+    marginRight: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: onboarding.surface,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  langChipLabel: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
-  splashBody: { flex: 1, justifyContent: "center", alignItems: "center", gap: 22 },
-  splashLogo: { width: 108, height: 108, borderRadius: 28 },
-  splashHeadline: {
-    color: "#FFFFFF",
-    fontSize: 36,
-    lineHeight: 42,
-    fontWeight: "700",
-    letterSpacing: -1.2,
-    textAlign: "center",
+  langFlag: { fontSize: 14 },
+  langCode: { fontSize: 13, fontWeight: "700", color: onboarding.ink },
+  mockWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
+  landingPanel: {
+    paddingHorizontal: 24,
+    paddingBottom: 28,
+    paddingTop: 8,
+    gap: 16,
+    backgroundColor: onboarding.canvas,
   },
-  splashFooter: { paddingBottom: 28, gap: 16 },
-  splashCta: {
+  landingTitle: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: "800",
+    letterSpacing: -1,
+    color: onboarding.ink,
+  },
+  landingCta: {
     height: 56,
     borderRadius: 999,
+    backgroundColor: onboarding.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  landingCtaLabel: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
+  signInLine: {
+    textAlign: "center",
+    color: onboarding.subtitle,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  signInLink: {
+    color: onboarding.ink,
+    textDecorationLine: "underline",
+    fontWeight: "700",
+  },
+  wheels: { flexDirection: "row", gap: 8, marginTop: 12 },
+  bigValue: {
+    marginTop: 18,
+    textAlign: "center",
+    fontSize: 40,
+    fontWeight: "800",
+    letterSpacing: -1.2,
+    color: onboarding.ink,
+  },
+  goalEyebrow: {
+    textAlign: "center",
+    color: onboarding.subtitle,
+    fontWeight: "600",
+    fontSize: 15,
+  },
+  interstitial: { flex: 1, paddingHorizontal: 24 },
+  interstitialBody: { flex: 1, justifyContent: "center" },
+  peach: { color: onboarding.peach, fontWeight: "800" },
+  footer: { paddingBottom: 16 },
+  speedIcons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  anchor: { alignItems: "center", flex: 1, gap: 4 },
+  anchorGlyph: { fontSize: 28, opacity: 0.4 },
+  anchorLabel: { fontSize: 12, fontWeight: "600", color: onboarding.muted },
+  anchorOn: { opacity: 1, color: onboarding.ink },
+  speedCopy: {
+    marginTop: 18,
+    textAlign: "center",
+    fontSize: 16,
+    color: onboarding.ink,
+    fontWeight: "600",
+  },
+  calorieCard: {
+    marginTop: 12,
+    borderRadius: 16,
+    backgroundColor: onboarding.surface,
+    padding: 14,
+  },
+  calorieCardText: {
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "700",
+    color: onboarding.ink,
+  },
+  warning: {
+    marginTop: 12,
+    borderRadius: 14,
+    backgroundColor: onboarding.dangerSoft,
+    padding: 12,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+  },
+  warningIcon: { fontSize: 16 },
+  warningText: { flex: 1, color: onboarding.danger, fontWeight: "600" },
+  thankBody: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+  thankRing: {
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  thankInner: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  splashCtaLabel: { color: "#111111", fontSize: 17, fontWeight: "700" },
-  signInLink: {
-    color: "rgba(255,255,255,0.78)",
-    textAlign: "center",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  authLink: {
-    textAlign: "center",
-    fontSize: 15,
-    fontWeight: "600",
-    marginTop: 4,
-  },
-  hearIcon: { fontSize: 20, width: 28, textAlign: "center" },
-  bounceIcon: { fontSize: 22 },
-  trustBody: { flex: 1, justifyContent: "center", gap: 18 },
-  haloWrap: { alignItems: "center", justifyContent: "center", height: 180 },
-  halo: {
-    position: "absolute",
-    width: 168,
-    height: 168,
-    borderRadius: 84,
-  },
-  trustLogo: { width: 92, height: 92, borderRadius: 24 },
-  privacy: {
-    marginTop: 16,
-    textAlign: "center",
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  notifyCard: {
-    marginTop: 12,
-    marginBottom: 28,
+  thankGlyph: { fontSize: 42, color: onboarding.ink },
+  checkLine: { fontSize: 16, fontWeight: "700", color: onboarding.ink },
+  screenPad: { flex: 1, paddingHorizontal: 24 },
+  visualCard: {
+    marginTop: 24,
     borderRadius: 20,
-    padding: 14,
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "center",
+    borderWidth: 1,
+    borderColor: onboarding.border,
+    padding: 18,
+    gap: 10,
   },
-  notifyLogo: { width: 36, height: 36, borderRadius: 10 },
-  notifyTitle: { fontSize: 15, fontWeight: "700" },
-  notifyBody: { marginTop: 2, fontSize: 13, lineHeight: 18 },
-  prefCard: { borderRadius: 22, padding: 16, gap: 8 },
-  prefTitle: { fontSize: 17, fontWeight: "700", letterSpacing: -0.3 },
-  prefBody: { fontSize: 14, lineHeight: 20 },
-  segment: { flexDirection: "row", gap: 8, marginTop: 6 },
-  segmentItem: {
-    flex: 1,
-    height: 44,
+  visualTitle: { fontSize: 20, fontWeight: "800", color: onboarding.ink },
+  visualMeta: { color: onboarding.subtitle, fontWeight: "600" },
+  visualRow: { flexDirection: "row", justifyContent: "space-between" },
+  visualItem: { color: onboarding.ink, fontWeight: "600" },
+  budget: {
+    marginTop: 8,
     borderRadius: 14,
+    backgroundColor: onboarding.surface,
+    padding: 12,
+  },
+  budgetLabel: { color: onboarding.subtitle, fontWeight: "600" },
+  budgetValue: { marginTop: 4, fontSize: 22, fontWeight: "800", color: onboarding.ink },
+  dual: { flexDirection: "row", gap: 12, paddingBottom: 16 },
+  dualNo: {
+    flex: 1,
+    height: 56,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: onboarding.ink,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
+  },
+  dualYes: {
+    flex: 1,
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: onboarding.ink,
     alignItems: "center",
     justifyContent: "center",
   },
-  previewPills: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  previewPill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-  generateWrap: { alignItems: "center", marginVertical: 28, gap: 8 },
-  percent: { fontSize: 32, fontWeight: "700", letterSpacing: -1.2 },
-  stageRow: {
+  dualNoLabel: { fontSize: 17, fontWeight: "700", color: onboarding.ink },
+  dualYesLabel: { fontSize: 17, fontWeight: "700", color: "#FFFFFF" },
+  rollRow: {
+    marginTop: 36,
     flexDirection: "row",
-    justifyContent: "space-between",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  rollCard: {
+    width: 132,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: onboarding.border,
+    padding: 16,
+    backgroundColor: "#FFFFFF",
+  },
+  rollCardOn: { backgroundColor: onboarding.ink, borderColor: onboarding.ink },
+  rollEyebrow: { color: onboarding.subtitle, fontWeight: "700", fontSize: 12 },
+  rollValue: { marginTop: 8, fontSize: 28, fontWeight: "800", color: onboarding.ink },
+  rollMeta: { marginTop: 4, color: onboarding.subtitle, fontWeight: "600" },
+  rollArrow: { fontSize: 22, color: onboarding.ink, fontWeight: "700" },
+  ratingBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: onboarding.surface,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+  },
+  stars: { color: "#F5B942", fontSize: 14 },
+  starsSmall: { color: "#F5B942", fontSize: 12, marginTop: 2 },
+  ratingCopy: { fontWeight: "700", color: onboarding.ink },
+  review: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: onboarding.border,
+    padding: 14,
+    gap: 4,
+  },
+  reviewName: { fontWeight: "800", color: onboarding.ink },
+  reviewCopy: { color: onboarding.subtitle, lineHeight: 20 },
+  referralBox: {
+    marginTop: 24,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: onboarding.border,
+    minHeight: 56,
+    paddingLeft: 14,
+    paddingRight: 6,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  referralInput: { flex: 1, fontSize: 16, color: onboarding.ink, paddingVertical: 12 },
+  submitChip: {
+    backgroundColor: onboarding.surface,
+    borderRadius: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  eyebrow: {
-    marginTop: 8,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
+  submitLabel: { fontWeight: "700", color: onboarding.ink },
+  commitRoot: { flex: 1, paddingHorizontal: 24 },
+  commitCard: {
+    marginTop: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: onboarding.border,
+    backgroundColor: "#FFFFFF",
+    padding: 16,
   },
-  planCard: { borderRadius: 28, padding: 20, gap: 16, marginTop: 8 },
-  calorieValue: { fontSize: 48, fontWeight: "700", letterSpacing: -1.6 },
-  authSheet: {
+  commitCopy: { fontSize: 16, lineHeight: 24, color: onboarding.ink, fontWeight: "500" },
+  percent: {
+    marginTop: 24,
+    fontSize: 64,
+    fontWeight: "800",
+    letterSpacing: -2,
+    color: onboarding.ink,
+  },
+  loadTrack: {
+    marginTop: 18,
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: onboarding.surface,
+    overflow: "hidden",
+  },
+  loadFill: { height: 8, borderRadius: 999 },
+  summaryCard: {
     marginTop: 28,
-    borderRadius: 32,
-    padding: 22,
+    borderRadius: 18,
+    backgroundColor: onboarding.surface,
+    padding: 16,
     gap: 12,
   },
-  authLogo: { width: 64, height: 64, borderRadius: 18, alignSelf: "center" },
-  google: {
-    height: 54,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+  summaryRow: { flexDirection: "row", justifyContent: "space-between" },
+  summaryLabel: { fontSize: 16, fontWeight: "600", color: onboarding.ink },
+  summaryCheck: { fontSize: 16, fontWeight: "800", color: onboarding.ink },
+  planCard: {
+    marginTop: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: onboarding.border,
+    padding: 16,
+    gap: 10,
   },
-  googleLabel: { fontSize: 16, fontWeight: "700" },
-  emailBtn: {
+  planCardTitle: { fontSize: 16, fontWeight: "800", color: onboarding.ink },
+  planCalories: { fontSize: 36, fontWeight: "800", color: onboarding.ink },
+  macroRow: { flexDirection: "row", gap: 8 },
+  macroChip: {
+    flex: 1,
+    borderRadius: 14,
+    backgroundColor: onboarding.surface,
+    padding: 10,
+    alignItems: "center",
+  },
+  macroChipValue: { fontWeight: "800", color: onboarding.ink },
+  macroChipLabel: { marginTop: 2, color: onboarding.subtitle, fontSize: 12 },
+  infoRow: { flexDirection: "row", justifyContent: "space-between" },
+  infoLabel: { color: onboarding.subtitle, fontWeight: "600" },
+  infoValue: { color: onboarding.ink, fontWeight: "700" },
+  benefit: { color: onboarding.ink, fontSize: 15, lineHeight: 22 },
+  pressStrip: {
+    marginTop: 18,
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 12,
+  },
+  pressEyebrow: { fontWeight: "800", color: onboarding.ink },
+  pressSeen: { color: onboarding.subtitle, fontWeight: "600" },
+  pressMarks: {
+    marginTop: 6,
+    letterSpacing: 1.2,
+    fontWeight: "800",
+    color: onboarding.ink,
+    fontSize: 12,
+  },
+  auth: { flex: 1, paddingHorizontal: 24, paddingTop: 24, gap: 12 },
+  authLogo: { width: 64, height: 64, borderRadius: 16, alignSelf: "center" },
+  authBtn: {
     height: 54,
     borderRadius: 999,
     borderWidth: 1.5,
+    borderColor: onboarding.ink,
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 10,
   },
+  authBtnLabel: { fontSize: 16, fontWeight: "700", color: onboarding.ink },
+  googleG: { fontSize: 18, fontWeight: "800", color: onboarding.ink },
+  mailIcon: { fontSize: 16, color: onboarding.ink },
+  emailForm: { gap: 8 },
   input: {
     height: 48,
     borderWidth: 1,
+    borderColor: onboarding.border,
     borderRadius: 14,
     paddingHorizontal: 14,
-    marginBottom: 8,
     fontSize: 16,
+    color: onboarding.ink,
   },
+  error: { color: onboarding.danger, fontWeight: "600" },
+  checkRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: onboarding.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  boxOn: { backgroundColor: onboarding.ink, borderColor: onboarding.ink },
+  boxMark: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+  checkLabel: { flex: 1, color: onboarding.subtitle, lineHeight: 20 },
 });

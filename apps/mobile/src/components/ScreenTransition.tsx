@@ -18,7 +18,7 @@ export function ScreenTransition({
 
   const translateX = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [direction === "forward" ? 28 : -28, 0],
+    outputRange: [direction === "forward" ? 42 : -42, 0],
   });
 
   return (

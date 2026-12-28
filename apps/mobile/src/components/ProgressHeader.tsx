@@ -1,42 +1,26 @@
-import { useAnimatedValue } from "../motion";
 import { useEffect } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { hapticLight } from "../haptics";
-import type { ThemeColors } from "../theme";
+import { useAnimatedValue } from "../motion";
+import { onboarding } from "../theme";
 
 export function ProgressHeader({
-  step,
-  colors,
+  progress,
   onBack,
 }: {
-  step: number;
-  colors: ThemeColors;
+  progress: number;
   onBack: () => void;
 }) {
-  const width = useAnimatedValue((step - 1) / 12);
-  const shimmer = useAnimatedValue(0);
+  const width = useAnimatedValue(progress);
 
   useEffect(() => {
     Animated.spring(width, {
-      toValue: Math.max(0.08, (step - 1) / 12),
-      friction: 8,
-      tension: 70,
+      toValue: Math.max(0.04, Math.min(1, progress)),
+      friction: 9,
+      tension: 80,
       useNativeDriver: false,
     }).start();
-    shimmer.setValue(0);
-    Animated.sequence([
-      Animated.timing(shimmer, {
-        toValue: 1,
-        duration: 220,
-        useNativeDriver: true,
-      }),
-      Animated.timing(shimmer, {
-        toValue: 0,
-        duration: 280,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [shimmer, step, width]);
+  }, [progress, width]);
 
   const fillWidth = width.interpolate({
     inputRange: [0, 1],
@@ -51,29 +35,13 @@ export function ProgressHeader({
           onBack();
         }}
         hitSlop={12}
-        style={[styles.back, { backgroundColor: colors.card }]}
         accessibilityRole="button"
         accessibilityLabel="Back"
       >
-        <Text style={[styles.backLabel, { color: colors.label }]}>‹</Text>
+        <Text style={styles.backLabel}>←</Text>
       </Pressable>
-      <View style={[styles.track, { backgroundColor: colors.fill }]}>
-        <Animated.View
-          style={[
-            styles.fill,
-            { width: fillWidth, backgroundColor: colors.ink },
-          ]}
-        />
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.shimmer,
-            {
-              opacity: shimmer,
-              backgroundColor: colors.card,
-            },
-          ]}
-        />
+      <View style={styles.track}>
+        <Animated.View style={[styles.fill, { width: fillWidth }]} />
       </View>
     </View>
   );
@@ -85,34 +53,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 14,
     paddingHorizontal: 20,
-    paddingTop: 6,
-    paddingBottom: 10,
-  },
-  back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
+    paddingTop: 4,
+    paddingBottom: 8,
   },
   backLabel: {
-    fontSize: 28,
-    lineHeight: 30,
-    marginTop: -2,
-    fontWeight: "400",
+    color: onboarding.ink,
+    fontSize: 26,
+    lineHeight: 28,
+    fontWeight: "500",
+    width: 28,
   },
   track: {
     flex: 1,
-    height: 6,
+    height: 3,
     borderRadius: 999,
     overflow: "hidden",
+    backgroundColor: onboarding.track,
   },
   fill: {
-    height: 6,
+    height: 3,
     borderRadius: 999,
-  },
-  shimmer: {
-    ...StyleSheet.absoluteFill,
-    opacity: 0.35,
+    backgroundColor: onboarding.ink,
   },
 });

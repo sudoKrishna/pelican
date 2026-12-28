@@ -13,7 +13,7 @@ export const languageCodeSchema = z.enum([
 ]);
 export type LanguageCode = z.infer<typeof languageCodeSchema>;
 
-export const sexSchema = z.enum(["male", "female"]);
+export const sexSchema = z.enum(["male", "female", "other"]);
 export type Sex = z.infer<typeof sexSchema>;
 
 export const workoutBandSchema = z.enum(["0-2", "3-5", "6+"]);
@@ -21,18 +21,22 @@ export type WorkoutBand = z.infer<typeof workoutBandSchema>;
 
 export const hearAboutSchema = z.enum([
   "instagram",
+  "facebook",
   "tiktok",
   "youtube",
-  "app-store",
-  "friend",
+  "google",
   "x",
+  "friend",
+  "play-store",
+  "tv",
   "other",
 ]);
 export type HearAbout = z.infer<typeof hearAboutSchema>;
 
 export const blockerSchema = z.enum([
-  "unhealthy-habits",
   "lack-of-consistency",
+  "unhealthy-habits",
+  "lack-of-support",
   "busy-schedule",
   "lack-of-meal-inspiration",
 ]);
@@ -40,48 +44,77 @@ export type Blocker = z.infer<typeof blockerSchema>;
 
 export const dietSchema = z.enum([
   "balanced",
+  "whole-food",
   "mediterranean",
+  "flexitarian",
+  "pescatarian",
+  "vegetarian",
   "vegan",
   "low-carb",
   "keto",
-  "paleo",
 ]);
 export type Diet = z.infer<typeof dietSchema>;
 
 export const accomplishSchema = z.enum([
   "healthier",
   "energy",
+  "motivated",
   "body",
 ]);
 export type Accomplish = z.infer<typeof accomplishSchema>;
+
+export const goalSchema = z.enum(["lose", "maintain", "gain"]);
+export type Goal = z.infer<typeof goalSchema>;
+
+export const heightUnitSchema = z.enum(["imperial", "metric"]);
+export type HeightUnit = z.infer<typeof heightUnitSchema>;
+
+export const weightUnitSchema = z.enum(["lbs", "kg"]);
+export type WeightUnit = z.infer<typeof weightUnitSchema>;
 
 export const onboardingAnswersSchema = z.object({
   language: languageCodeSchema,
   sex: sexSchema.nullable(),
   workouts: workoutBandSchema.nullable(),
   hearAbout: hearAboutSchema.nullable(),
+  triedOtherApps: z.boolean().nullable(),
+  heightCm: z.number().positive(),
+  heightUnit: heightUnitSchema,
+  weightKg: z.number().positive(),
+  weightUnit: weightUnitSchema,
+  birthDate: z.string(),
+  worksWithTrainer: z.boolean().nullable(),
+  goal: goalSchema.nullable(),
+  desiredWeightKg: z.number().positive(),
+  paceKgPerWeek: z.number().positive(),
   blockers: z.array(blockerSchema),
   diet: dietSchema.nullable(),
   accomplish: accomplishSchema.nullable(),
   notificationsEnabled: z.boolean().nullable(),
   addCalorieBurn: z.boolean().nullable(),
   rolloverCalories: z.boolean().nullable(),
+  referralCode: z.string(),
   committed: z.boolean(),
+  acceptedTerms: z.boolean(),
+  marketingOptIn: z.boolean(),
 });
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;
 
 export const customPlanSchema = z.object({
-  goalKind: z.enum(["lose", "gain", "maintain"]),
-  pounds: z.number(),
+  goalKind: goalSchema,
+  weightDeltaKg: z.number(),
   targetDate: z.string(),
   headline: z.string(),
   dailyCalories: z.number().int().positive(),
   proteinGrams: z.number().int().positive(),
   carbGrams: z.number().int().nonnegative(),
   fatGrams: z.number().int().positive(),
+  healthScore: z.number().int().min(1).max(10),
   bmr: z.number().int().positive(),
   tdee: z.number().int().positive(),
   diet: dietSchema,
+  paceKgPerWeek: z.number().positive(),
+  monthsToGoal: z.number().nonnegative(),
 });
 export type CustomPlan = z.infer<typeof customPlanSchema>;
 
@@ -92,9 +125,11 @@ export const authSessionSchema = z.object({
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
+export const ONBOARDING_STEP_COUNT = 28;
+
 export const onboardingStateSchema = z.object({
   completed: z.boolean(),
-  step: z.number().int().min(1).max(14),
+  step: z.number().int().min(1).max(ONBOARDING_STEP_COUNT),
   answers: onboardingAnswersSchema,
   plan: customPlanSchema.nullable(),
   session: authSessionSchema.nullable(),
@@ -106,13 +141,26 @@ export const DEFAULT_ONBOARDING_ANSWERS: OnboardingAnswers = {
   sex: null,
   workouts: null,
   hearAbout: null,
+  triedOtherApps: null,
+  heightCm: 170,
+  heightUnit: "imperial",
+  weightKg: 70,
+  weightUnit: "kg",
+  birthDate: "2000-03-15",
+  worksWithTrainer: null,
+  goal: null,
+  desiredWeightKg: 65,
+  paceKgPerWeek: 0.7,
   blockers: [],
   diet: null,
   accomplish: null,
   notificationsEnabled: null,
   addCalorieBurn: null,
   rolloverCalories: null,
+  referralCode: "",
   committed: false,
+  acceptedTerms: false,
+  marketingOptIn: false,
 };
 
 const ACTIVITY: Record<WorkoutBand, number> = {
@@ -124,12 +172,135 @@ const ACTIVITY: Record<WorkoutBand, number> = {
 const MACRO_SPLIT: Record<Diet, { protein: number; carbs: number; fat: number }> =
   {
     balanced: { protein: 0.3, carbs: 0.4, fat: 0.3 },
+    "whole-food": { protein: 0.28, carbs: 0.42, fat: 0.3 },
     mediterranean: { protein: 0.25, carbs: 0.45, fat: 0.3 },
+    flexitarian: { protein: 0.27, carbs: 0.45, fat: 0.28 },
+    pescatarian: { protein: 0.3, carbs: 0.4, fat: 0.3 },
+    vegetarian: { protein: 0.25, carbs: 0.5, fat: 0.25 },
     vegan: { protein: 0.22, carbs: 0.53, fat: 0.25 },
     "low-carb": { protein: 0.35, carbs: 0.2, fat: 0.45 },
     keto: { protein: 0.25, carbs: 0.05, fat: 0.7 },
-    paleo: { protein: 0.3, carbs: 0.3, fat: 0.4 },
   };
+
+export function kgToLbs(kg: number): number {
+  return kg * 2.2046226218;
+}
+
+export function lbsToKg(lbs: number): number {
+  return lbs / 2.2046226218;
+}
+
+export function cmToFeetInches(cm: number): { feet: number; inches: number } {
+  const totalInches = Math.round(cm / 2.54);
+  return { feet: Math.floor(totalInches / 12), inches: totalInches % 12 };
+}
+
+export function feetInchesToCm(feet: number, inches: number): number {
+  return Math.round((feet * 12 + inches) * 2.54);
+}
+
+export function ageFromBirthDate(birthDate: string, now = new Date()): number {
+  const born = new Date(`${birthDate}T00:00:00`);
+  if (Number.isNaN(born.getTime())) {
+    return 29;
+  }
+  let age = now.getFullYear() - born.getFullYear();
+  const monthDelta = now.getMonth() - born.getMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && now.getDate() < born.getDate())) {
+    age -= 1;
+  }
+  return Math.max(13, Math.min(90, age));
+}
+
+export function mifflinStJeorBmr(input: {
+  sex: Sex;
+  weightKg: number;
+  heightCm: number;
+  age: number;
+}): number {
+  const base = 10 * input.weightKg + 6.25 * input.heightCm - 5 * input.age;
+  if (input.sex === "male") {
+    return Math.round(base + 5);
+  }
+  if (input.sex === "female") {
+    return Math.round(base - 161);
+  }
+  return Math.round(base - 78);
+}
+
+export function estimateTdee(bmr: number, workouts: WorkoutBand): number {
+  return Math.round(bmr * ACTIVITY[workouts]);
+}
+
+export function calorieFloor(sex: Sex | null): number {
+  if (sex === "male") {
+    return 1500;
+  }
+  if (sex === "female") {
+    return 1200;
+  }
+  return 1350;
+}
+
+export function dailyCaloriesForPace(input: {
+  tdee: number;
+  goal: Goal;
+  paceKgPerWeek: number;
+  sex: Sex | null;
+}): number {
+  const weeklyKcal = input.paceKgPerWeek * 7700;
+  const dailyDelta = weeklyKcal / 7;
+  if (input.goal === "lose") {
+    return Math.max(
+      calorieFloor(input.sex),
+      Math.round(input.tdee - dailyDelta),
+    );
+  }
+  if (input.goal === "gain") {
+    return Math.round(input.tdee + dailyDelta);
+  }
+  return Math.round(input.tdee);
+}
+
+export function monthsToReachGoal(input: {
+  currentKg: number;
+  desiredKg: number;
+  paceKgPerWeek: number;
+}): number {
+  const delta = Math.abs(input.desiredKg - input.currentKg);
+  if (delta < 0.05 || input.paceKgPerWeek <= 0) {
+    return 0;
+  }
+  return Math.max(0.5, Math.round((delta / input.paceKgPerWeek / 4.345) * 10) / 10);
+}
+
+export function healthScoreFor(answers: OnboardingAnswers): number {
+  let score = 6;
+  if (answers.workouts === "3-5") {
+    score += 1;
+  }
+  if (answers.workouts === "6+") {
+    score += 2;
+  }
+  if (
+    answers.diet === "balanced" ||
+    answers.diet === "mediterranean" ||
+    answers.diet === "whole-food" ||
+    answers.diet === "pescatarian"
+  ) {
+    score += 1;
+  }
+  if (answers.diet === "keto" || answers.diet === "low-carb") {
+    score += 0;
+  }
+  if (answers.worksWithTrainer) {
+    score += 1;
+  }
+  if (answers.blockers.length >= 3) {
+    score -= 1;
+  }
+  return Math.max(3, Math.min(10, score));
+}
 
 function formatTargetDate(date: Date, language: LanguageCode): string {
   const locale =
@@ -151,6 +322,10 @@ function addDays(from: Date, days: number): Date {
   return next;
 }
 
+function formatKg(value: number): string {
+  return (Math.round(value * 10) / 10).toFixed(1);
+}
+
 export function generateCustomPlan(
   answers: OnboardingAnswers,
   now = new Date(),
@@ -158,70 +333,66 @@ export function generateCustomPlan(
   const sex = answers.sex ?? "female";
   const workouts = answers.workouts ?? "3-5";
   const diet = answers.diet ?? "balanced";
-  const accomplish = answers.accomplish ?? "healthier";
-
-  const weightKg = sex === "male" ? 82 : 67;
-  const heightCm = sex === "male" ? 178 : 165;
-  const age = 29;
-  const bmr = Math.round(
-    sex === "male"
-      ? 10 * weightKg + 6.25 * heightCm - 5 * age + 5
-      : 10 * weightKg + 6.25 * heightCm - 5 * age - 161,
-  );
-  const tdee = Math.round(bmr * ACTIVITY[workouts]);
-
-  let goalKind: CustomPlan["goalKind"] = "lose";
-  let pounds = 6;
-  let calorieDelta = -450;
-  let days = 42;
-
-  if (workouts === "6+" || accomplish === "energy") {
-    if (workouts === "6+") {
-      goalKind = "gain";
-      pounds = 6;
-      calorieDelta = 350;
-      days = 48;
-    } else {
-      goalKind = "maintain";
-      pounds = 0;
-      calorieDelta = 0;
-      days = 28;
-    }
-  } else if (accomplish === "body") {
-    goalKind = "lose";
-    pounds = 8;
-    calorieDelta = -500;
-    days = 56;
-  }
-
-  const dailyCalories = Math.max(1400, tdee + calorieDelta);
+  const goal = answers.goal ?? "lose";
+  const age = ageFromBirthDate(answers.birthDate, now);
+  const bmr = mifflinStJeorBmr({
+    sex,
+    weightKg: answers.weightKg,
+    heightCm: answers.heightCm,
+    age,
+  });
+  const tdee = estimateTdee(bmr, workouts);
+  const desired =
+    goal === "maintain" ? answers.weightKg : answers.desiredWeightKg;
+  const weightDeltaKg = Math.round((desired - answers.weightKg) * 10) / 10;
+  const paceKgPerWeek =
+    goal === "maintain" ? 0.25 : Math.max(0.1, answers.paceKgPerWeek);
+  const dailyCalories = dailyCaloriesForPace({
+    tdee,
+    goal,
+    paceKgPerWeek,
+    sex,
+  });
   const split = MACRO_SPLIT[diet];
-  const proteinGrams = Math.round((dailyCalories * split.protein) / 4);
-  const carbGrams = Math.round((dailyCalories * split.carbs) / 4);
-  const fatGrams = Math.round((dailyCalories * split.fat) / 9);
+  const proteinGrams = Math.max(1, Math.round((dailyCalories * split.protein) / 4));
+  const carbGrams = Math.max(0, Math.round((dailyCalories * split.carbs) / 4));
+  const fatGrams = Math.max(1, Math.round((dailyCalories * split.fat) / 9));
+  const months = monthsToReachGoal({
+    currentKg: answers.weightKg,
+    desiredKg: desired,
+    paceKgPerWeek,
+  });
+  const days =
+    goal === "maintain"
+      ? 28
+      : Math.max(14, Math.round((Math.abs(weightDeltaKg) / paceKgPerWeek) * 7));
   const target = addDays(now, days);
   const targetDate = target.toISOString().slice(0, 10);
   const dateLabel = formatTargetDate(target, answers.language);
+  const absDelta = formatKg(Math.abs(weightDeltaKg));
 
   const headline =
-    goalKind === "gain"
-      ? `Gain ${pounds} lbs by ${dateLabel}`
-      : goalKind === "lose"
-        ? `Lose ${pounds} lbs by ${dateLabel}`
-        : `Hold steady through ${dateLabel}`;
+    goal === "gain"
+      ? `Gain ${absDelta} kg by ${dateLabel}`
+      : goal === "lose"
+        ? `Lose ${absDelta} kg by ${dateLabel}`
+        : `Maintain ${formatKg(answers.weightKg)} kg through ${dateLabel}`;
 
   return {
-    goalKind,
-    pounds,
+    goalKind: goal,
+    weightDeltaKg,
     targetDate,
     headline,
     dailyCalories,
     proteinGrams,
     carbGrams,
     fatGrams,
+    healthScore: healthScoreFor(answers),
     bmr,
     tdee,
     diet,
+    paceKgPerWeek,
+    monthsToGoal: months,
   };
 }
 

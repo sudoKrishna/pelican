@@ -7,7 +7,7 @@ export function useAnimatedValue(initial: number) {
 }
 
 export const EASE_OUT = Easing.out(Easing.cubic);
-export const SCREEN_MS = 260;
+export const SCREEN_MS = 220;
 
 export function springTo(
   value: Animated.Value,
