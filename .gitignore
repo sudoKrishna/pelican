@@ -1,0 +1,38 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Builds
+dist
+.next
+out
+.turbo
+*.tsbuildinfo
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Prisma
+packages/db/src/generated
+
+# Expo
+.expo
+apps/mobile/dist
+apps/mobile/web-build
+
+# Logs and OS
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+*.pem
+
+# IDE
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Next.js generated agent docs
+apps/web/AGENTS.md
+apps/web/CLAUDE.md

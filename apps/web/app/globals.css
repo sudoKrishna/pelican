@@ -1,0 +1,178 @@
+@import "tailwindcss";
+@source "../../../packages/ui/src";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --pelican-canvas: #f2f2f7;
+  --pelican-card: #ffffff;
+  --pelican-divider: #e5e5ea;
+  --pelican-accent: #007aff;
+  --pelican-green: #34c759;
+  --pelican-label: #000000;
+  --pelican-secondary: #8e8e93;
+  --pelican-fill: #e5e5ea;
+}
+
+.dark {
+  --pelican-canvas: #000000;
+  --pelican-card: #1c1c1e;
+  --pelican-divider: #2c2c2e;
+  --pelican-accent: #0a84ff;
+  --pelican-green: #30d158;
+  --pelican-label: #ffffff;
+  --pelican-secondary: #8e8e93;
+  --pelican-fill: #2c2c2e;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--pelican-canvas);
+  color: var(--pelican-label);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Segoe UI", sans-serif;
+}
+
+.pelican-card {
+  background: var(--pelican-card);
+}
+
+.pelican-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.pelican-pill:active {
+  transform: scale(0.98);
+}
+
+.pelican-pill:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pelican-pill-primary {
+  background: var(--pelican-accent);
+  color: #ffffff;
+}
+
+.pelican-pill-secondary {
+  background: color-mix(in srgb, var(--pelican-accent) 14%, transparent);
+  color: var(--pelican-accent);
+}
+
+.pelican-pill-success {
+  background: color-mix(in srgb, var(--pelican-green) 18%, transparent);
+  color: var(--pelican-green);
+}
+
+.pelican-pill-ghost {
+  background: var(--pelican-fill);
+  color: var(--pelican-label);
+}
+
+.pelican-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--pelican-fill);
+}
+
+.pelican-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pelican-green);
+  transition: width 220ms ease;
+}
+
+.pelican-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pelican-green) 16%, var(--pelican-card));
+  color: var(--pelican-green);
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.pelican-grouped-title {
+  margin: 0 0 0.55rem 0.9rem;
+  color: var(--pelican-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pelican-grouped-card {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--pelican-card);
+}
+
+.pelican-grouped-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+}
+
+.pelican-grouped-item:not(.is-last)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 3.7rem;
+  height: 1px;
+  background: var(--pelican-divider);
+}
+
+.pelican-grouped-badge {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pelican-accent) 14%, transparent);
+  color: var(--pelican-accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.pelican-grouped-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.pelican-grouped-item-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pelican-grouped-item-subtitle {
+  margin: 0.15rem 0 0;
+  color: var(--pelican-secondary);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.pelican-grouped-action {
+  flex: none;
+}
