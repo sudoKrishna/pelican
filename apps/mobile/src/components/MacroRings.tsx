@@ -134,6 +134,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  value: { fontSize: 16, fontWeight: "800" },
-  label: { fontSize: 12, fontWeight: "600" },
+  value: { fontSize: 16, fontWeight: "500" },
+  label: { fontSize: 12, fontWeight: "400" },
 });

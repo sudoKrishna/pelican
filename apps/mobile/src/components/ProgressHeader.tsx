@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { hapticLight } from "../haptics";
 import { useAnimatedValue } from "../motion";
 import { onboarding } from "../theme";
+import { Glyph } from "./Glyph";
 
 export function ProgressHeader({
   progress,
@@ -38,7 +39,7 @@ export function ProgressHeader({
         accessibilityRole="button"
         accessibilityLabel="Back"
       >
-        <Text style={styles.backLabel}>←</Text>
+        <Glyph name="chevron-left" size={22} />
       </Pressable>
       <View style={styles.track}>
         <Animated.View style={[styles.fill, { width: fillWidth }]} />
@@ -55,13 +56,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 4,
     paddingBottom: 8,
-  },
-  backLabel: {
-    color: onboarding.ink,
-    fontSize: 26,
-    lineHeight: 28,
-    fontWeight: "500",
-    width: 28,
   },
   track: {
     flex: 1,

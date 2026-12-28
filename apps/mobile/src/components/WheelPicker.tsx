@@ -93,13 +93,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   label: {
-    fontSize: 18,
+    fontSize: 16,
     color: onboarding.muted,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   labelOn: {
     color: onboarding.ink,
-    fontSize: 22,
-    fontWeight: "700",
+    fontSize: 18,
+    fontWeight: "500",
   },
 });

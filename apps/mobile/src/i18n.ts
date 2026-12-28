@@ -1,19 +1,20 @@
 import type { LanguageCode } from "@pelican/shared";
 
-export const LANGUAGES: { code: LanguageCode; label: string; flag: string }[] = [
-  { code: "en", label: "English", flag: "🇺🇸" },
-  { code: "es", label: "Español", flag: "🇪🇸" },
-  { code: "fr", label: "Français", flag: "🇫🇷" },
-  { code: "de", label: "Deutsch", flag: "🇩🇪" },
-  { code: "pt", label: "Português", flag: "🇧🇷" },
-  { code: "it", label: "Italiano", flag: "🇮🇹" },
-  { code: "ja", label: "日本語", flag: "🇯🇵" },
-  { code: "ko", label: "한국어", flag: "🇰🇷" },
-  { code: "zh", label: "中文", flag: "🇨🇳" },
+export const LANGUAGES: { code: LanguageCode; label: string }[] = [
+  { code: "en", label: "English" },
+  { code: "es", label: "Español" },
+  { code: "fr", label: "Français" },
+  { code: "de", label: "Deutsch" },
+  { code: "pt", label: "Português" },
+  { code: "it", label: "Italiano" },
+  { code: "ja", label: "日本語" },
+  { code: "ko", label: "한국어" },
+  { code: "zh", label: "中文" },
 ];
 
 const en = {
-  splashHeadline: "Calorie tracking made easy",
+  splashHeadline: "Calories, fitness, and your look",
+  splashSubtitle: "Track nutrition and match face and style in one calm daily plan.",
   getStarted: "Get Started",
   alreadyAccount: "Already have an account?",
   signIn: "Sign in",
@@ -74,6 +75,10 @@ const en = {
   loseWeightGoal: "Lose weight",
   gainWeightGoal: "Gain weight",
   maintainGoal: "Maintain",
+  losingWeight: "Losing weight",
+  gainingWeight: "Gaining weight",
+  maintainingWeight: "Maintaining weight",
+  liveDelta: "{delta} from today",
   realisticLose: "Losing {delta} is a realistic target. It's not hard at all!",
   realisticGain: "Gaining {delta} is a realistic target. It's not hard at all!",
   realisticMaintain:
@@ -138,19 +143,28 @@ const en = {
   commitHold: "Tap and hold to make your commitment",
   keepHolding: "Keep holding!",
   almostThere: "Almost there...",
-  committed: "Committed 🤝",
+  committed: "Committed",
   commitLose:
     "I am committed to my goal of losing {delta} by {date}. I will follow my Pelican plan, stay consistent, and show up for myself.",
   commitGain:
     "I am committed to my goal of gaining {delta} by {date}. I will follow my Pelican plan, stay consistent, and show up for myself.",
   commitMaintain:
     "I am committed to my goal of maintaining {weight} through {date}. I will follow my Pelican plan, stay consistent, and show up for myself.",
+  commitGoal: "Goal",
+  commitDelta: "Change",
+  commitDate: "Target date",
+  commitCalories: "Daily calories",
   generatingTitle: "We're setting everything up for you",
   calories: "Calories",
   carbs: "Carbs",
   protein: "Protein",
   fats: "Fats",
   healthScore: "Health score",
+  bmr: "BMR",
+  tdee: "TDEE",
+  dailyCalories: "Daily calories",
+  targetWeight: "Target weight",
+  targetDate: "Target date",
   planFollowLose: "Follow this plan to lose fat.",
   planFollowGain: "Follow this plan to build with control.",
   planFollowMaintain: "Follow this plan to hold steady.",
@@ -166,7 +180,7 @@ const en = {
   password: "Password",
   termsLabel: "I agree to the Terms of Service and Privacy Policy",
   marketingLabel: "Send me Pelican tips and product updates",
-  invalidEmail: "Enter a valid email and a password with 6+ characters.",
+  invalidEmail: "Enter a valid email to continue.",
   needTerms: "Please accept the Terms and Privacy Policy to continue.",
   today: "Today",
   replay: "Replay onboarding",
@@ -178,10 +192,10 @@ const en = {
   infoHeight: "Height",
   infoGoal: "Goal",
   infoActivity: "Activity",
-  benefit1: "Personalized calorie and macro targets",
+  benefit1: "Personalized calorie, macro, and look targets",
   benefit2: "Stay accountable with a plan built around you",
-  benefit3: "See progress without rebound guesswork",
-  benefit4: "Log meals in seconds with a calmer daily rhythm",
+  benefit3: "Match face and style alongside daily nutrition",
+  benefit4: "See progress without rebound guesswork",
   review1: "Pelican made calorie tracking feel simple. I finally stayed consistent.",
   review2: "The plan matched my workouts and I stopped guessing dinner.",
   review3: "I lost the weight and kept it off. The daily goal is realistic.",
@@ -197,7 +211,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   en,
   es: {
     ...en,
-    splashHeadline: "Contar calorías, sin esfuerzo",
+    splashHeadline: "Calorías, forma y tu look",
+    splashSubtitle: "Nutrición y estilo, en un plan diario más calmado.",
     getStarted: "Empezar",
     alreadyAccount: "¿Ya tienes cuenta?",
     signIn: "Inicia sesión",
@@ -226,7 +241,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   },
   fr: {
     ...en,
-    splashHeadline: "Le suivi des calories, en toute simplicité",
+    splashHeadline: "Calories, forme et votre look",
+    splashSubtitle: "Nutrition et style, dans un plan quotidien plus calme.",
     getStarted: "Commencer",
     alreadyAccount: "Déjà un compte ?",
     signIn: "Connexion",
@@ -244,7 +260,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   },
   de: {
     ...en,
-    splashHeadline: "Kalorien tracken, ganz einfach",
+    splashHeadline: "Kalorien, Fitness und dein Look",
+    splashSubtitle: "Ernährung und Stil in einem ruhigen Tagesplan.",
     getStarted: "Loslegen",
     alreadyAccount: "Schon ein Konto?",
     signIn: "Anmelden",
@@ -262,7 +279,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   },
   pt: {
     ...en,
-    splashHeadline: "Contar calorias ficou fácil",
+    splashHeadline: "Calorias, fitness e o seu visual",
+    splashSubtitle: "Nutrição e estilo em um plano diário mais calmo.",
     getStarted: "Começar",
     alreadyAccount: "Já tem conta?",
     signIn: "Entrar",
@@ -280,7 +298,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   },
   it: {
     ...en,
-    splashHeadline: "Contare le calorie, senza fatica",
+    splashHeadline: "Calorie, fitness e il tuo look",
+    splashSubtitle: "Nutrizione e stile in un piano quotidiano più calmo.",
     getStarted: "Inizia",
     alreadyAccount: "Hai già un account?",
     signIn: "Accedi",
@@ -298,7 +317,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   },
   ja: {
     ...en,
-    splashHeadline: "カロリー管理を、もっと簡単に",
+    splashHeadline: "カロリー、フィットネス、見た目まで",
+    splashSubtitle: "食事とスタイルを、ひとつの落ち着いたプランで。",
     getStarted: "はじめる",
     alreadyAccount: "アカウントをお持ちですか？",
     signIn: "サインイン",
@@ -316,7 +336,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   },
   ko: {
     ...en,
-    splashHeadline: "칼로리 기록, 이제 쉽게",
+    splashHeadline: "칼로리, 피트니스, 그리고 나의 룩",
+    splashSubtitle: "영양과 스타일을 하나의 차분한 하루 계획으로.",
     getStarted: "시작하기",
     alreadyAccount: "이미 계정이 있나요?",
     signIn: "로그인",
@@ -334,7 +355,8 @@ const dictionaries: Record<LanguageCode, Record<CopyKey, string>> = {
   },
   zh: {
     ...en,
-    splashHeadline: "热量追踪，从此轻松",
+    splashHeadline: "热量、健身与你的形象",
+    splashSubtitle: "营养与风格，放进一份更从容的每日计划。",
     getStarted: "开始",
     alreadyAccount: "已有账户？",
     signIn: "登录",
@@ -365,10 +387,6 @@ export function tf(
     (copy, [name, value]) => copy.replaceAll(`{${name}}`, String(value)),
     t(language, key),
   );
-}
-
-export function languageFlag(code: LanguageCode): string {
-  return LANGUAGES.find((item) => item.code === code)?.flag ?? "🇺🇸";
 }
 
 export function languageShort(code: LanguageCode): string {

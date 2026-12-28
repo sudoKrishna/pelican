@@ -95,6 +95,7 @@ export function PhoneMockup() {
         <View style={styles.topRow}>
           <Image source={pelicanLogo} style={styles.logo} />
           <Text style={styles.brand}>Pelican</Text>
+          <Text style={styles.brandMeta}>Look</Text>
         </View>
         <View style={styles.viewfinder}>
           <LinearGradient
@@ -176,7 +177,13 @@ const styles = StyleSheet.create({
   },
   topRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   logo: { width: 22, height: 22, borderRadius: 6 },
-  brand: { fontSize: 14, fontWeight: "700", color: "#111111" },
+  brand: { fontSize: 14, fontWeight: "500", color: "#111111" },
+  brandMeta: {
+    marginLeft: "auto",
+    fontSize: 11,
+    fontWeight: "500",
+    color: "#666666",
+  },
   viewfinder: {
     height: 188,
     borderRadius: 18,
@@ -270,10 +277,10 @@ const styles = StyleSheet.create({
     borderColor: "#FFFFFF",
   },
   kcalRow: { flexDirection: "row", alignItems: "flex-end", gap: 6, marginBottom: 10 },
-  kcal: { fontSize: 28, fontWeight: "800", color: "#111111", letterSpacing: -0.8 },
-  kcalUnit: { fontSize: 12, color: "#666666", marginBottom: 5, fontWeight: "600" },
+  kcal: { fontSize: 28, fontWeight: "500", color: "#111111", letterSpacing: -0.8 },
+  kcalUnit: { fontSize: 12, color: "#666666", marginBottom: 5, fontWeight: "400" },
   macro: { marginBottom: 8 },
-  macroLabel: { fontSize: 11, fontWeight: "700", color: "#666666", marginBottom: 4 },
+  macroLabel: { fontSize: 11, fontWeight: "500", color: "#666666", marginBottom: 4 },
   macroTrack: {
     height: 7,
     borderRadius: 999,

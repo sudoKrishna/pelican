@@ -125,7 +125,7 @@ export const authSessionSchema = z.object({
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
-export const ONBOARDING_STEP_COUNT = 28;
+export const ONBOARDING_STEP_COUNT = 23;
 
 export const onboardingStateSchema = z.object({
   completed: z.boolean(),
@@ -274,6 +274,43 @@ export function monthsToReachGoal(input: {
   return Math.max(0.5, Math.round((delta / input.paceKgPerWeek / 4.345) * 10) / 10);
 }
 
+export function daysToReachGoal(input: {
+  currentKg: number;
+  desiredKg: number;
+  paceKgPerWeek: number;
+  goal: Goal;
+}): number {
+  if (
+    input.goal === "maintain" ||
+    Math.abs(input.desiredKg - input.currentKg) < 0.05
+  ) {
+    return 28;
+  }
+  const pace = Math.max(0.1, input.paceKgPerWeek);
+  return Math.max(
+    14,
+    Math.round((Math.abs(input.desiredKg - input.currentKg) / pace) * 7),
+  );
+}
+
+export function projectedWeightKg(input: {
+  currentKg: number;
+  desiredKg: number;
+  paceKgPerWeek: number;
+  goal: Goal;
+  day: number;
+}): number {
+  if (input.goal === "maintain") {
+    return input.currentKg;
+  }
+  const desired = input.desiredKg;
+  const direction = desired >= input.currentKg ? 1 : -1;
+  const moved =
+    Math.max(0, input.day) * (Math.max(0.1, input.paceKgPerWeek) / 7);
+  const next = input.currentKg + direction * moved;
+  return direction < 0 ? Math.max(desired, next) : Math.min(desired, next);
+}
+
 export function healthScoreFor(answers: OnboardingAnswers): number {
   let score = 6;
   if (answers.workouts === "3-5") {
@@ -362,10 +399,12 @@ export function generateCustomPlan(
     desiredKg: desired,
     paceKgPerWeek,
   });
-  const days =
-    goal === "maintain"
-      ? 28
-      : Math.max(14, Math.round((Math.abs(weightDeltaKg) / paceKgPerWeek) * 7));
+  const days = daysToReachGoal({
+    currentKg: answers.weightKg,
+    desiredKg: desired,
+    paceKgPerWeek,
+    goal,
+  });
   const target = addDays(now, days);
   const targetDate = target.toISOString().slice(0, 10);
   const dateLabel = formatTargetDate(target, answers.language);

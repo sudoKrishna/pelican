@@ -62,7 +62,9 @@ export function LanguageSheet({
               }}
               style={[styles.row, selected ? styles.rowSelected : null]}
             >
-              <Text style={styles.flag}>{item.flag}</Text>
+              <Text style={[styles.code, selected ? styles.rowLabelSelected : null]}>
+                {item.code.toUpperCase()}
+              </Text>
               <Text style={[styles.rowLabel, selected ? styles.rowLabelSelected : null]}>
                 {item.label}
               </Text>
@@ -99,7 +101,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: "600",
     color: onboarding.ink,
     marginBottom: 4,
     marginLeft: 4,
@@ -116,10 +118,16 @@ const styles = StyleSheet.create({
   rowSelected: {
     backgroundColor: onboarding.ink,
   },
-  flag: { fontSize: 20 },
+  code: {
+    width: 28,
+    fontSize: 12,
+    fontWeight: "500",
+    letterSpacing: 0.4,
+    color: onboarding.subtitle,
+  },
   rowLabel: {
     fontSize: 17,
-    fontWeight: "600",
+    fontWeight: "500",
     color: onboarding.ink,
   },
   rowLabelSelected: {

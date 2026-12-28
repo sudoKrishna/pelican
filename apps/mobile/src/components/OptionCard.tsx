@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { hapticSelection } from "../haptics";
 import { onboarding } from "../theme";
+import { CheckMark } from "./Glyph";
 
 export function OptionCard({
   title,
@@ -34,7 +35,7 @@ export function OptionCard({
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
       <View style={[styles.radio, selected ? styles.radioOn : null]}>
-        {selected ? <View style={styles.dot} /> : null}
+        {selected ? <CheckMark size={13} color="#FFFFFF" /> : null}
       </View>
     </Pressable>
   );
@@ -68,7 +69,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, minWidth: 0 },
   title: {
     fontSize: 17,
-    fontWeight: "600",
+    fontWeight: "500",
     color: onboarding.ink,
     letterSpacing: -0.2,
   },
@@ -89,12 +90,7 @@ const styles = StyleSheet.create({
   },
   radioOn: {
     borderColor: onboarding.ink,
-    borderWidth: 2,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
     backgroundColor: onboarding.ink,
+    borderWidth: 1.5,
   },
 });
