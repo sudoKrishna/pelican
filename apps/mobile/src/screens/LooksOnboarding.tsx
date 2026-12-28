@@ -175,15 +175,19 @@ export function SleepHydrationScreen({
 
 export function FirstScanScreen({
   answers,
+  onBeforeCapture,
   onComplete,
 }: {
   answers: OnboardingAnswers;
+  onBeforeCapture?: () => Promise<void>;
   onComplete: (scan: NonNullable<OnboardingAnswers["faceScan"]>) => void;
 }) {
   return (
     <FaceScanCapture
       answers={answers}
       continueLabel="Save first scan"
+      draftContext="onboarding"
+      onBeforeCapture={onBeforeCapture}
       onComplete={onComplete}
     />
   );

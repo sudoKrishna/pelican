@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   FACE_SHAPE_LABELS,
@@ -10,6 +10,10 @@ import { FaceScanCapture } from "../components/FaceScanCapture";
 import { ScoreBars } from "../components/ScoreBars";
 import { ShareScorecard } from "../components/ShareScorecard";
 import { TrendChart } from "../components/TrendChart";
+import {
+  readDashboardUiState,
+  writeDashboardUiState,
+} from "../storage";
 import { editorial } from "../theme";
 
 export function ScanTab({
@@ -26,6 +30,23 @@ export function ScanTab({
   const latest = scans[scans.length - 1] ?? answers.faceScan;
   const first = scans[0] ?? latest ?? null;
 
+  useEffect(() => {
+    let cancelled = false;
+    void readDashboardUiState().then((ui) => {
+      if (!cancelled && ui.scanCapturing) {
+        setCapturing(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function persistCapturing(next: boolean) {
+    const ui = await readDashboardUiState();
+    await writeDashboardUiState({ ...ui, tab: "scan", scanCapturing: next });
+  }
+
   if (capturing) {
     return (
       <FaceScanCapture
@@ -33,9 +54,12 @@ export function ScanTab({
         previous={latest}
         scanIndex={scans.length}
         continueLabel="Save scan"
+        draftContext="rescan"
+        onBeforeCapture={() => persistCapturing(true)}
         onComplete={(scan) => {
           onScan(scan);
           setCapturing(false);
+          void persistCapturing(false);
         }}
       />
     );
@@ -45,7 +69,13 @@ export function ScanTab({
     return (
       <View style={styles.empty}>
         <Text style={styles.title}>No scan yet</Text>
-        <Pressable style={styles.cta} onPress={() => setCapturing(true)}>
+        <Pressable
+          style={styles.cta}
+          onPress={() => {
+            setCapturing(true);
+            void persistCapturing(true);
+          }}
+        >
           <Text style={styles.ctaLabel}>Start guided scan</Text>
         </Pressable>
       </View>
@@ -62,7 +92,13 @@ export function ScanTab({
         <Text style={styles.cardCopy}>
           Align in the frame, upload photos, or run a guided scan in Expo Go.
         </Text>
-        <Pressable style={styles.cta} onPress={() => setCapturing(true)}>
+        <Pressable
+          style={styles.cta}
+          onPress={() => {
+            setCapturing(true);
+            void persistCapturing(true);
+          }}
+        >
           <Text style={styles.ctaLabel}>Start rescan</Text>
         </Pressable>
       </View>
@@ -111,7 +147,11 @@ function ComparePane({
   return (
     <View style={styles.pane}>
       {scan.frontUri ? (
-        <Image source={{ uri: scan.frontUri }} style={styles.photo} />
+        <Image
+          source={{ uri: scan.frontUri }}
+          style={styles.photo}
+          fadeDuration={0}
+        />
       ) : (
         <View style={styles.photoFallback}>
           <Text style={styles.fallbackScore}>{formatScore(scan.overall)}</Text>

@@ -70,7 +70,7 @@ import {
 import { hapticLight, hapticSelection } from "../haptics";
 import { languageShort, t, tf } from "../i18n";
 import { useAnimatedValue } from "../motion";
-import { writeOnboardingState } from "../storage";
+import { readOnboardingState, writeOnboardingState } from "../storage";
 import { onboarding } from "../theme";
 import pelicanLogo from "../../assets/pelican-logo.jpg";
 import {
@@ -174,9 +174,11 @@ function toBirthDate(year: number, monthIndex: number, day: number): string {
 
 export function OnboardingFlow({
   initial,
+  onProgress,
   onComplete,
 }: {
   initial: OnboardingState;
+  onProgress?: (state: OnboardingState) => void;
   onComplete: (state: OnboardingState) => void;
 }) {
   const [step, setStep] = useState(
@@ -186,17 +188,63 @@ export function OnboardingFlow({
   const [answers, setAnswers] = useState<OnboardingAnswers>(initial.answers);
   const [plan, setPlan] = useState<CustomPlan | null>(initial.plan);
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const language = answers.language;
+  const stepRef = useRef(step);
 
   useEffect(() => {
-    void writeOnboardingState({
+    stepRef.current = step;
+  }, [step]);
+
+  async function flushOnboardingState() {
+    const state: OnboardingState = {
       completed: false,
       step,
       answers,
       plan,
       session: null,
-    });
-  }, [answers, plan, step]);
+    };
+    await writeOnboardingState(state);
+    onProgress?.(state);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    async function hydrate() {
+      const stored = await readOnboardingState();
+      if (cancelled) {
+        return;
+      }
+      if (!stored.completed) {
+        const nextStep = stored.session ? ONBOARDING_STEP_COUNT : stored.step;
+        if (nextStep >= stepRef.current) {
+          setStep(nextStep);
+          setAnswers(stored.answers);
+          setPlan(stored.plan);
+        }
+      }
+      setHydrated(true);
+    }
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
+    const state: OnboardingState = {
+      completed: false,
+      step,
+      answers,
+      plan,
+      session: null,
+    };
+    void writeOnboardingState(state);
+    onProgress?.(state);
+  }, [answers, hydrated, onProgress, plan, step]);
 
   function go(next: number, dir: "forward" | "back") {
     setDirection(dir);
@@ -560,6 +608,7 @@ export function OnboardingFlow({
         {step === 23 ? (
           <FirstScanScreen
             answers={answers}
+            onBeforeCapture={flushOnboardingState}
             onComplete={(faceScan) => {
               patch({ faceScan });
               go(24, "forward");
