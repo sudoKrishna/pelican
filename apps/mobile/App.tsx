@@ -57,6 +57,7 @@ export default function App() {
         ) : (
           <OnboardingFlow
             initial={onboarding}
+            onProgress={setOnboarding}
             onComplete={(state) => {
               const plan = state.plan ?? generateCustomPlan(state.answers);
               const faceScan =

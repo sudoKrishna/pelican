@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -14,45 +15,56 @@ import {
   type OnboardingAnswers,
 } from "@pelican/shared";
 import { hapticLight, hapticSuccess } from "../haptics";
+import {
+  clearScanDraft,
+  readScanDraft,
+  writeScanDraft,
+  type ScanDraft,
+  type ScanDraftAngle,
+  type ScanDraftContext,
+} from "../storage";
 import { editorial } from "../theme";
 import { Glyph } from "./Glyph";
 
-type Angle = "front" | "side";
+type Angle = ScanDraftAngle;
 
-async function pickPhoto(
-  mode: "camera" | "library",
-): Promise<string | null> {
+const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
+  mediaTypes: ["images"],
+  quality: 0.6,
+  allowsEditing: true,
+  aspect: [3, 4],
+  exif: false,
+  base64: false,
+};
+
+function uriFromPickerResult(
+  result:
+    | ImagePicker.ImagePickerResult
+    | ImagePicker.ImagePickerErrorResult
+    | null,
+): string | null {
+  if (!result || !("canceled" in result) || result.canceled) {
+    return null;
+  }
+  return result.assets[0]?.uri ?? null;
+}
+
+async function pickPhoto(mode: "camera" | "library"): Promise<string | null> {
   try {
     if (mode === "camera") {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
         return null;
       }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ["images"],
-        quality: 0.7,
-        allowsEditing: true,
-        aspect: [3, 4],
-      });
-      if (result.canceled) {
-        return null;
-      }
-      return result.assets[0]?.uri ?? null;
+      const result = await ImagePicker.launchCameraAsync(PICKER_OPTIONS);
+      return uriFromPickerResult(result);
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       return null;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.7,
-      allowsEditing: true,
-      aspect: [3, 4],
-    });
-    if (result.canceled) {
-      return null;
-    }
-    return result.assets[0]?.uri ?? null;
+    const result = await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
+    return uriFromPickerResult(result);
   } catch {
     return null;
   }
@@ -63,12 +75,16 @@ export function FaceScanCapture({
   previous,
   scanIndex,
   continueLabel,
+  draftContext,
+  onBeforeCapture,
   onComplete,
 }: {
   answers: OnboardingAnswers;
   previous?: FaceScanResult | null;
   scanIndex?: number;
   continueLabel: string;
+  draftContext: ScanDraftContext;
+  onBeforeCapture?: () => Promise<void>;
   onComplete: (scan: FaceScanResult) => void;
 }) {
   const [angle, setAngle] = useState<Angle>("front");
@@ -76,26 +92,122 @@ export function FaceScanCapture({
   const [sideUri, setSideUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
   const currentUri = angle === "front" ? frontUri : sideUri;
 
+  function rememberDraft(next: ScanDraft) {
+    setAngle(next.angle);
+    setFrontUri(next.frontUri);
+    setSideUri(next.sideUri);
+  }
+
+  async function persistDraft(next: ScanDraft) {
+    await writeScanDraft(next);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    async function restore() {
+      try {
+        const stored = await readScanDraft();
+        let next: ScanDraft =
+          stored && stored.context === draftContext
+            ? stored
+            : {
+                context: draftContext,
+                frontUri: null,
+                sideUri: null,
+                angle: "front",
+                pending: false,
+              };
+
+        if (Platform.OS === "android") {
+          try {
+            const pending = await ImagePicker.getPendingResultAsync();
+            const recovered = uriFromPickerResult(pending);
+            if (recovered) {
+              next = {
+                ...next,
+                pending: false,
+                frontUri: next.angle === "front" ? recovered : next.frontUri,
+                sideUri: next.angle === "side" ? recovered : next.sideUri,
+              };
+            } else if (next.pending) {
+              next = { ...next, pending: false };
+            }
+          } catch {
+            if (next.pending) {
+              next = { ...next, pending: false };
+            }
+          }
+        } else if (next.pending) {
+          next = { ...next, pending: false };
+        }
+
+        if (cancelled) {
+          return;
+        }
+        rememberDraft(next);
+        if (next.frontUri || next.sideUri || stored?.context === draftContext) {
+          await writeScanDraft(next);
+        }
+      } finally {
+        if (!cancelled) {
+          setRestored(true);
+        }
+      }
+    }
+    void restore();
+    return () => {
+      cancelled = true;
+    };
+  }, [draftContext]);
+
   async function capture(mode: "camera" | "library") {
+    if (!restored || busy) {
+      return;
+    }
     setBusy(true);
     setNote(null);
     void hapticLight();
-    const uri = await pickPhoto(mode);
-    setBusy(false);
-    if (!uri) {
-      setNote(
-        mode === "camera"
-          ? "Camera is unavailable here. Upload a photo or continue with the guided scan."
-          : "Photo library is unavailable. Continue with the guided scan.",
-      );
-      return;
-    }
-    if (angle === "front") {
-      setFrontUri(uri);
-    } else {
-      setSideUri(uri);
+    try {
+      await onBeforeCapture?.();
+      await persistDraft({
+        context: draftContext,
+        frontUri,
+        sideUri,
+        angle,
+        pending: true,
+      });
+      const uri = await pickPhoto(mode);
+      if (!uri) {
+        await persistDraft({
+          context: draftContext,
+          frontUri,
+          sideUri,
+          angle,
+          pending: false,
+        });
+        setNote(
+          mode === "camera"
+            ? "Camera is unavailable here. Upload a photo or continue with the guided scan."
+            : "Photo library is unavailable. Continue with the guided scan.",
+        );
+        return;
+      }
+      const nextFront = angle === "front" ? uri : frontUri;
+      const nextSide = angle === "side" ? uri : sideUri;
+      setFrontUri(nextFront);
+      setSideUri(nextSide);
+      await persistDraft({
+        context: draftContext,
+        frontUri: nextFront,
+        sideUri: nextSide,
+        angle,
+        pending: false,
+      });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -108,13 +220,22 @@ export function FaceScanCapture({
       scanIndex,
     });
     void hapticSuccess();
+    void clearScanDraft();
     onComplete(scan);
   }
 
   function advance() {
     if (angle === "front") {
+      const next: ScanDraft = {
+        context: draftContext,
+        frontUri,
+        sideUri,
+        angle: "side",
+        pending: false,
+      };
       setAngle("side");
       setNote(null);
+      void persistDraft(next);
       return;
     }
     finish(frontUri || sideUri ? (frontUri && sideUri ? "library" : "guided") : "guided");
@@ -138,7 +259,11 @@ export function FaceScanCapture({
       <View style={styles.frameWrap}>
         <View style={styles.frame}>
           {currentUri ? (
-            <Image source={{ uri: currentUri }} style={styles.preview} />
+            <Image
+              source={{ uri: currentUri }}
+              style={styles.preview}
+              fadeDuration={0}
+            />
           ) : (
             <View style={styles.placeholder}>
               <Glyph name="user" size={42} color={editorial.muted} />
@@ -156,11 +281,19 @@ export function FaceScanCapture({
       {busy ? <ActivityIndicator color={editorial.ink} /> : null}
 
       <View style={styles.actions}>
-        <Pressable style={styles.primary} onPress={() => void capture("camera")}>
+        <Pressable
+          style={styles.primary}
+          disabled={!restored || busy}
+          onPress={() => void capture("camera")}
+        >
           <Glyph name="camera" size={16} color="#FFFFFF" />
           <Text style={styles.primaryLabel}>Capture photo</Text>
         </Pressable>
-        <Pressable style={styles.secondary} onPress={() => void capture("library")}>
+        <Pressable
+          style={styles.secondary}
+          disabled={!restored || busy}
+          onPress={() => void capture("library")}
+        >
           <Glyph name="image" size={16} />
           <Text style={styles.secondaryLabel}>Upload photo</Text>
         </Pressable>

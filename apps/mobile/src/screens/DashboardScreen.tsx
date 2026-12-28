@@ -21,10 +21,12 @@ import {
   appendScan,
   readCoachMessages,
   readDailyState,
+  readDashboardUiState,
   readScanHistory,
   todayKey,
   writeCoachMessages,
   writeDailyState,
+  writeDashboardUiState,
   writeScanHistory,
   type CoachMessage,
   type DailyState,
@@ -59,10 +61,11 @@ export function DashboardScreen({
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const [nextDaily, history, coach] = await Promise.all([
+      const [nextDaily, history, coach, ui] = await Promise.all([
         readDailyState(),
         readScanHistory(),
         readCoachMessages(),
+        readDashboardUiState(),
       ]);
       if (cancelled) {
         return;
@@ -74,6 +77,7 @@ export function DashboardScreen({
       }
       setDaily(nextDaily);
       setScans(seeded);
+      setTab(ui.scanCapturing ? "scan" : ui.tab);
       if (coach.length === 0) {
         const latest = seeded[seeded.length - 1];
         const welcome: CoachMessage[] = latest
@@ -207,7 +211,15 @@ export function DashboardScreen({
           />
         ) : null}
       </View>
-      <TabBar tab={tab} onChange={setTab} />
+      <TabBar
+        tab={tab}
+        onChange={(next) => {
+          setTab(next);
+          void readDashboardUiState().then((ui) =>
+            writeDashboardUiState({ ...ui, tab: next }),
+          );
+        }}
+      />
       <DrillTimer
         key={drill?.id ?? "idle"}
         drill={drill}
