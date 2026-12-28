@@ -10,6 +10,7 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "check-types": "turbo run check-types",
+    "test": "pnpm --filter @pelican/api test",
     "db:generate": "pnpm --filter @pelican/db db:generate",
     "db:push": "pnpm --filter @pelican/db db:push",
     "db:migrate": "pnpm --filter @pelican/db db:migrate",

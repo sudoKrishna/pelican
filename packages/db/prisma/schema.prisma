@@ -12,6 +12,67 @@ enum MilestoneStatus {
   DONE
 }
 
+enum Sex {
+  male
+  female
+  other
+}
+
+enum Goal {
+  lose
+  maintain
+  gain
+}
+
+enum SkinType {
+  oily
+  dry
+  combination
+  normal
+}
+
+enum SkinConcern {
+  acne
+  puffiness
+  dark_circles
+  texture
+  dullness
+}
+
+enum FaceShape {
+  oval
+  square
+  round
+  heart
+  oblong
+  diamond
+}
+
+enum TimeOfDay {
+  morning
+  daytime
+  night
+}
+
+enum ProtocolPillar {
+  skin
+  jaw_neck
+  hair_grooming
+  posture
+  leanness_debloat
+}
+
+enum CoachRole {
+  user
+  assistant
+}
+
+enum BloatRisk {
+  low
+  moderate
+  high
+}
+
 model Milestone {
   id          String          @id @default(cuid())
   title       String
@@ -30,4 +91,164 @@ model DailyStreak {
   longestStreak Int       @default(0)
   lastActiveOn  DateTime? @db.Date
   updatedAt     DateTime  @updatedAt
+}
+
+model UserProfile {
+  id                       String        @id @default(cuid())
+  email                    String        @unique
+  displayName              String?
+  sessionToken             String        @unique
+  sex                      Sex?
+  age                      Int?
+  heightCm                 Float?
+  weightKg                 Float?
+  targetWeightKg           Float?
+  workoutFrequency         String?
+  goal                     Goal?
+  birthDate                String?
+  bmr                      Int?
+  tdee                     Int?
+  dailyCalories            Int?
+  proteinGrams             Int?
+  carbGrams                Int?
+  fatGrams                 Int?
+  focusAreas               String[]
+  skinType                 SkinType?
+  skinConcern              SkinConcern?
+  sleepBaseline            Float?
+  sleepBand                String?
+  hydrationBaselineLiters  Float?
+  waterBand                String?
+  faceShape                FaceShape?
+  onboardingCompletedAt    DateTime?
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
+  scans                    FaceScan[]
+  protocolItems            ProtocolItem[]
+  completions              ProtocolCompletion[]
+  drillSessions            DrillSession[]
+  debloatLogs              DailyDebloatLog[]
+  meals                    MealLog[]
+  coachMessages            CoachMessage[]
+}
+
+model FaceScan {
+  id                   String      @id @default(cuid())
+  userId               String
+  user                 UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  frontPhotoUrl        String?
+  sidePhotoUrl         String?
+  frontMeta            Json?
+  sideMeta             Json?
+  overallScore         Float
+  potentialScore       Float
+  jawlineScore         Float
+  skinScore            Float
+  symmetryScore        Float
+  eyesScore            Float
+  hairScore            Float
+  harmonyScore         Float
+  topBottleneckTitle   String
+  topBottleneckAdvice  String
+  bottleneckKey        String
+  faceShape            FaceShape
+  metricNotes          Json
+  source               String?
+  scoringMode          String      @default("deterministic")
+  scannedAt            DateTime    @default(now())
+  createdAt            DateTime    @default(now())
+
+  @@index([userId, scannedAt])
+}
+
+model ProtocolItem {
+  id          String               @id @default(cuid())
+  userId      String
+  user        UserProfile          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  detail      String
+  timeOfDay   TimeOfDay
+  pillar      ProtocolPillar
+  drillId     String?
+  sortOrder   Int                  @default(0)
+  custom      Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+  completions ProtocolCompletion[]
+
+  @@index([userId, timeOfDay, pillar])
+}
+
+model ProtocolCompletion {
+  id             String       @id @default(cuid())
+  userId         String
+  user           UserProfile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  protocolItemId String
+  protocolItem   ProtocolItem @relation(fields: [protocolItemId], references: [id], onDelete: Cascade)
+  date           DateTime     @db.Date
+  completed      Boolean      @default(true)
+  completedAt    DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([protocolItemId, date])
+  @@index([userId, date])
+}
+
+model DrillSession {
+  id              String      @id @default(cuid())
+  userId          String
+  user            UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  drillId         String
+  title           String
+  durationSeconds Int
+  protocolItemId  String?
+  completedAt     DateTime    @default(now())
+
+  @@index([userId, completedAt])
+}
+
+model DailyDebloatLog {
+  id                     String      @id @default(cuid())
+  userId                 String
+  user                   UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date                   DateTime    @db.Date
+  hydrationLiters        Float       @default(0)
+  hydrationTargetLiters  Float       @default(3)
+  sodiumMg               Int         @default(0)
+  calories               Int         @default(0)
+  proteinGrams           Float       @default(0)
+  debloatScore           Int         @default(0)
+  debloatStatus          String      @default("Needs water")
+  updatedAt              DateTime    @updatedAt
+
+  @@unique([userId, date])
+}
+
+model MealLog {
+  id            String      @id @default(cuid())
+  userId        String
+  user          UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  calories      Int
+  proteinGrams  Float
+  carbGrams     Float
+  fatGrams      Float
+  sodiumMg      Int
+  bloatRisk     BloatRisk
+  bloatScore    Int
+  bloatTip      String
+  date          DateTime    @db.Date
+  loggedAt      DateTime    @default(now())
+
+  @@index([userId, date])
+}
+
+model CoachMessage {
+  id        String      @id @default(cuid())
+  userId    String
+  user      UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      CoachRole
+  content   String
+  createdAt DateTime    @default(now())
+
+  @@index([userId, createdAt])
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export * from "./plan.js";
 export * from "./looks.js";
+export * from "./backend.js";
 
 export const milestoneStatusSchema = z.enum(["OPEN", "DONE"]);
 export type MilestoneStatus = z.infer<typeof milestoneStatusSchema>;

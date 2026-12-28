@@ -8,7 +8,7 @@ Full-stack Turborepo for daily milestones, with a Next.js web app, an Expo mobil
 | --- | --- | --- |
 | `apps/web` | `@pelican/web` | Next.js App Router dashboard |
 | `apps/mobile` | `mobile` | Expo React Native dashboard |
-| `apps/api` | `@pelican/api` | Hono API (`/health`, milestones, progress) |
+| `apps/api` | `@pelican/api` | Hono API (`/health`, milestones, progress, `/api/v1` looksmaxxing) |
 | `packages/db` | `@pelican/db` | Prisma schema, client singleton, migrations |
 | `packages/shared` | `@pelican/shared` | Shared TypeScript types and Zod schemas |
 | `packages/ui` | `@pelican/ui` | Shared iOS Editorial React components |
@@ -39,6 +39,8 @@ pnpm db:generate
 
 - `DATABASE_URL` — PostgreSQL connection string
 - `API_PORT`, `API_URL`, `CORS_ORIGIN` — API server settings
+- `OPENAI_API_KEY`, `XAI_API_KEY` — optional coach and scan scoring keys
+- `PELICAN_STORE=memory` — force the in-memory API store
 - `NEXT_PUBLIC_API_URL` — web client API URL
 - `EXPO_PUBLIC_API_URL` — mobile client API URL
 
@@ -92,7 +94,10 @@ The mobile app opens a looksmaxxing onboarding flow for face aesthetics, leannes
 pnpm build
 pnpm lint
 pnpm check-types
+pnpm test
 ```
+
+The API serves the looksmaxxing product under `/api/v1`. Authenticate with `POST /api/v1/auth/session`, then send `Authorization: Bearer <token>` or `X-User-Id`. If Postgres is unavailable, the API falls back to an in-memory store.
 
 ## Design
 

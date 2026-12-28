@@ -7,7 +7,10 @@
     "API_URL",
     "NEXT_PUBLIC_API_URL",
     "EXPO_PUBLIC_API_URL",
-    "CORS_ORIGIN"
+    "CORS_ORIGIN",
+    "OPENAI_API_KEY",
+    "XAI_API_KEY",
+    "PELICAN_STORE"
   ],
   "tasks": {
     "db:generate": {
