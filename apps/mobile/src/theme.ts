@@ -7,32 +7,50 @@ export const onboarding = {
   peach: "#F08A5D",
   peachSoft: "#E5987A",
   peachFill: "rgba(240, 138, 93, 0.22)",
-  border: "#E5E5E5",
+  border: "#E5E5EA",
   surface: "#F6F6F7",
   subtitle: "#666666",
   muted: "#8E8E93",
   disabled: "#E5E5E5",
   danger: "#E24B4B",
   dangerSoft: "#FDECEC",
-  track: "#E5E5E5",
+  track: "#E5E5EA",
   overlay: "rgba(0,0,0,0.45)",
+  obsidian: "#111113",
+} as const;
+
+export const editorial = {
+  canvas: "#FFFFFF",
+  surface: "#F6F6F7",
+  hairline: "#E5E5EA",
+  ink: "#000000",
+  inkText: "#FFFFFF",
+  peach: "#F08A5D",
+  peachSoft: "#E5987A",
+  peachFill: "rgba(240, 138, 93, 0.18)",
+  muted: "#8E8E93",
+  subtitle: "#666666",
+  obsidian: "#111113",
+  radiusCard: 18,
+  radiusPill: 999,
+  screenPad: 20,
 } as const;
 
 export const themes = {
   light: {
-    canvas: "#F2F2F7",
-    card: "#FFFFFF",
+    canvas: "#FFFFFF",
+    card: "#F6F6F7",
     divider: "#E5E5EA",
-    accent: "#007AFF",
+    accent: "#F08A5D",
     green: "#34C759",
     label: "#000000",
     secondary: "#8E8E93",
     fill: "#E5E5EA",
-    ink: "#111111",
-    cta: "#111111",
+    ink: "#111113",
+    cta: "#000000",
     ctaLabel: "#FFFFFF",
     mutedCta: "#D1D1D6",
-    selected: "#111111",
+    selected: "#000000",
     selectedLabel: "#FFFFFF",
     overlay: "rgba(0,0,0,0.28)",
     danger: "#FF3B30",
@@ -41,7 +59,7 @@ export const themes = {
     canvas: "#000000",
     card: "#1C1C1E",
     divider: "#2C2C2E",
-    accent: "#0A84FF",
+    accent: "#F08A5D",
     green: "#30D158",
     label: "#FFFFFF",
     secondary: "#8E8E93",
@@ -58,12 +76,3 @@ export const themes = {
 } as const;
 
 export type ThemeColors = (typeof themes)[ThemeName];
-
-export const editorial = {
-  radiusCard: 16,
-  radiusPill: 999,
-  screenPad: 24,
-  titleSize: 32,
-  titleTracking: -0.8,
-  bodySize: 16,
-} as const;

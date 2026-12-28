@@ -84,7 +84,7 @@ pnpm --filter mobile start
 
 On a fresh clone, `pnpm install && pnpm --filter mobile start` is enough. Metro resolves `@pelican/shared` from `packages/shared/src/index.ts` through the `react-native` export condition, so you do not need a manual shared build before launching Expo Go.
 
-The mobile app opens a guided onboarding flow for calorie, fitness, and look matching, then the Today dashboard with the generated plan. Use **Replay onboarding** on the dashboard to run the flow again.
+The mobile app opens a looksmaxxing onboarding flow for face aesthetics, leanness, and debloat, then a 4-tab scoreboard (`Today`, `Scan`, `Protocol`, `Coach`). Use **Replay onboarding** on the Coach tab to run the flow again.
 
 ## Build, lint, and types
 
@@ -96,9 +96,9 @@ pnpm check-types
 
 ## Design
 
-The dashboard uses an iOS Editorial palette:
+The mobile scoreboard uses the Crisp Editorial palette:
 
-- Light: canvas `#F2F2F7`, cards `#FFFFFF`, dividers `#E5E5EA`, accent `#007AFF`, green `#34C759`
-- Dark: canvas `#000000`, cards `#1C1C1E`, dividers `#2C2C2E`, accent `#0A84FF`, green `#30D158`
+- Canvas `#FFFFFF`, surface cards `#F6F6F7`, hairlines `#E5E5EA`
+- Primary/selected `#000000`, peach accent `#F08A5D`, obsidian `#111113` for the shareable scorecard
 
 The Dark Obsidian Glide mark ships as `apps/web/public/pelican-logo.jpg` and `apps/mobile/assets/pelican-logo.jpg`.

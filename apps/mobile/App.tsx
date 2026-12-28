@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, StyleSheet, View, useColorScheme } from "react-native";
+import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import {
   generateCustomPlan,
+  generateFaceScan,
   type OnboardingState,
 } from "@pelican/shared";
 import { DashboardScreen } from "./src/screens/DashboardScreen";
@@ -11,18 +12,13 @@ import { OnboardingFlow } from "./src/screens/OnboardingFlow";
 import {
   readOnboardingState,
   resetOnboardingState,
+  writeScanHistory,
 } from "./src/storage";
-import { themes, type ThemeName } from "./src/theme";
 import pelicanLogo from "./assets/pelican-logo.jpg";
 
 export default function App() {
-  const systemScheme = useColorScheme();
-  const [themeName, setThemeName] = useState<ThemeName>(
-    systemScheme === "dark" ? "dark" : "light",
-  );
   const [ready, setReady] = useState(false);
   const [onboarding, setOnboarding] = useState<OnboardingState | null>(null);
-  const colors = themes[themeName];
 
   useEffect(() => {
     let cancelled = false;
@@ -43,23 +39,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView
-        style={[
-          styles.safe,
-          {
-            backgroundColor: !ready || !showDashboard ? "#FFFFFF" : colors.canvas,
-          },
-        ]}
-      >
-        <StatusBar
-          style={
-            !ready || !showDashboard
-              ? "dark"
-              : themeName === "dark"
-                ? "light"
-                : "dark"
-          }
-        />
+      <SafeAreaView style={styles.safe}>
+        <StatusBar style="dark" />
         {!ready || !onboarding ? (
           <View style={styles.boot}>
             <Image source={pelicanLogo} style={styles.bootLogo} />
@@ -67,13 +48,8 @@ export default function App() {
           </View>
         ) : showDashboard && onboarding.plan ? (
           <DashboardScreen
-            colors={colors}
-            themeName={themeName}
             plan={onboarding.plan}
             answers={onboarding.answers}
-            onToggleTheme={() =>
-              setThemeName((current) => (current === "dark" ? "light" : "dark"))
-            }
             onReplay={() => {
               void resetOnboardingState(onboarding.answers.language).then(setOnboarding);
             }}
@@ -83,7 +59,11 @@ export default function App() {
             initial={onboarding}
             onComplete={(state) => {
               const plan = state.plan ?? generateCustomPlan(state.answers);
-              setOnboarding({ ...state, plan, completed: true });
+              const faceScan =
+                state.answers.faceScan ?? generateFaceScan(state.answers);
+              const answers = { ...state.answers, faceScan };
+              void writeScanHistory([faceScan]);
+              setOnboarding({ ...state, answers, plan, completed: true });
             }}
           />
         )}
@@ -93,7 +73,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
+  safe: { flex: 1, backgroundColor: "#FFFFFF" },
   boot: {
     flex: 1,
     alignItems: "center",
