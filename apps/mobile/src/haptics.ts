@@ -24,6 +24,14 @@ export async function hapticMedium() {
   }
 }
 
+export async function hapticHeavy() {
+  try {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+  } catch {
+    // Ignore missing haptics.
+  }
+}
+
 export async function hapticSuccess() {
   try {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

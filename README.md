@@ -84,7 +84,7 @@ pnpm --filter mobile start
 
 On a fresh clone, `pnpm install && pnpm --filter mobile start` is enough. Metro resolves `@pelican/shared` from `packages/shared/src/index.ts` through the `react-native` export condition, so you do not need a manual shared build before launching Expo Go.
 
-The mobile app opens a 14-step calorie-tracking onboarding flow, then the Today dashboard with the generated plan. Use **Replay onboarding** on the dashboard to run the flow again.
+The mobile app opens a 26-screen calorie-tracking onboarding flow inspired by a guided quiz, then the Today dashboard with the generated plan. Use **Replay onboarding** on the dashboard to run the flow again.
 
 ## Build, lint, and types
 

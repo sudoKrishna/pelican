@@ -174,6 +174,8 @@ export function DashboardScreen({
           colors={colors}
         />
         <Text style={[styles.prefLine, { color: colors.secondary }]}>
+          {t(language, "healthScore")}: {plan.healthScore}/10
+          {"  ·  "}
           {answers.addCalorieBurn ? t(language, "previewBurnOn") : t(language, "previewBurnOff")}
           {"  ·  "}
           {answers.rolloverCalories

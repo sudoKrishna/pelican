@@ -47,19 +47,14 @@ export default function App() {
         style={[
           styles.safe,
           {
-            backgroundColor:
-              !ready || !showDashboard ? (onboarding?.step === 1 || !ready ? "#050508" : colors.canvas) : colors.canvas,
+            backgroundColor: !ready || !showDashboard ? "#FFFFFF" : colors.canvas,
           },
         ]}
       >
         <StatusBar
           style={
             !ready || !showDashboard
-              ? onboarding?.step === 1 || !onboarding
-                ? "light"
-                : themeName === "dark"
-                  ? "light"
-                  : "dark"
+              ? "dark"
               : themeName === "dark"
                 ? "light"
                 : "dark"
@@ -68,7 +63,7 @@ export default function App() {
         {!ready || !onboarding ? (
           <View style={styles.boot}>
             <Image source={pelicanLogo} style={styles.bootLogo} />
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color="#000000" />
           </View>
         ) : showDashboard && onboarding.plan ? (
           <DashboardScreen
@@ -86,7 +81,6 @@ export default function App() {
         ) : (
           <OnboardingFlow
             initial={onboarding}
-            colors={colors}
             onComplete={(state) => {
               const plan = state.plan ?? generateCustomPlan(state.answers);
               setOnboarding({ ...state, plan, completed: true });
@@ -105,7 +99,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 18,
-    backgroundColor: "#050508",
+    backgroundColor: "#FFFFFF",
   },
   bootLogo: { width: 84, height: 84, borderRadius: 22 },
 });

@@ -2,17 +2,15 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text } from "react-native";
 import { hapticLight } from "../haptics";
 import { springTo, useAnimatedValue } from "../motion";
-import type { ThemeColors } from "../theme";
+import { onboarding } from "../theme";
 
 export function ContinueButton({
   label,
   enabled,
-  colors,
   onPress,
 }: {
   label: string;
   enabled: boolean;
-  colors: ThemeColors;
   onPress: () => void;
 }) {
   const scale = useAnimatedValue(1);
@@ -21,10 +19,7 @@ export function ContinueButton({
   useEffect(() => {
     if (enabled && !wasEnabled.current) {
       scale.setValue(0.96);
-      Animated.sequence([
-        springTo(scale, 1.02),
-        springTo(scale, 1),
-      ]).start();
+      Animated.sequence([springTo(scale, 1.03), springTo(scale, 1)]).start();
     }
     wasEnabled.current = enabled;
   }, [enabled, scale]);
@@ -46,7 +41,7 @@ export function ContinueButton({
         style={[
           styles.button,
           {
-            backgroundColor: enabled ? colors.cta : colors.mutedCta,
+            backgroundColor: enabled ? onboarding.ink : onboarding.disabled,
             transform: [{ scale }],
           },
         ]}
@@ -54,7 +49,7 @@ export function ContinueButton({
         <Text
           style={[
             styles.label,
-            { color: enabled ? colors.ctaLabel : colors.secondary },
+            { color: enabled ? onboarding.inkText : onboarding.muted },
           ]}
         >
           {label}

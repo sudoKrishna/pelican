@@ -1,28 +1,19 @@
 import { useEffect } from "react";
-import {
-  Animated,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-} from "react-native";
-import { BlurView } from "expo-blur";
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { LanguageCode } from "@pelican/shared";
 import { hapticSelection } from "../haptics";
 import { LANGUAGES, t } from "../i18n";
 import { springTo, useAnimatedValue } from "../motion";
-import type { ThemeColors } from "../theme";
+import { onboarding } from "../theme";
 
 export function LanguageSheet({
   visible,
   language,
-  colors,
   onClose,
   onSelect,
 }: {
   visible: boolean;
   language: LanguageCode;
-  colors: ThemeColors;
   onClose: () => void;
   onSelect: (code: LanguageCode) => void;
 }) {
@@ -47,22 +38,18 @@ export function LanguageSheet({
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />
-      </Pressable>
+      <Pressable style={styles.backdrop} onPress={onClose} />
       <Animated.View
         style={[
           styles.sheet,
           {
-            backgroundColor: colors.card,
             opacity,
             transform: [{ translateY }],
           },
         ]}
       >
-        <Text style={[styles.title, { color: colors.label }]}>
-          {t(language, "language")}
-        </Text>
+        <View style={styles.handle} />
+        <Text style={styles.title}>{t(language, "language")}</Text>
         {LANGUAGES.map((item) => {
           const selected = item.code === language;
           return (
@@ -73,19 +60,12 @@ export function LanguageSheet({
                 onSelect(item.code);
                 onClose();
               }}
-              style={[
-                styles.row,
-                {
-                  backgroundColor: selected ? colors.fill : "transparent",
-                },
-              ]}
+              style={[styles.row, selected ? styles.rowSelected : null]}
             >
-              <Text style={[styles.rowLabel, { color: colors.label }]}>
+              <Text style={styles.flag}>{item.flag}</Text>
+              <Text style={[styles.rowLabel, selected ? styles.rowLabelSelected : null]}>
                 {item.label}
               </Text>
-              {selected ? (
-                <Text style={{ color: colors.accent, fontWeight: "700" }}>✓</Text>
-              ) : null}
             </Pressable>
           );
         })}
@@ -97,35 +77,52 @@ export function LanguageSheet({
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.28)",
+    backgroundColor: onboarding.overlay,
   },
   sheet: {
     position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 28,
+    left: 12,
+    right: 12,
+    bottom: 18,
     borderRadius: 28,
     padding: 16,
-    gap: 4,
+    gap: 8,
+    backgroundColor: onboarding.canvas,
+  },
+  handle: {
+    alignSelf: "center",
+    width: 42,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: onboarding.border,
+    marginBottom: 6,
   },
   title: {
-    fontSize: 13,
+    fontSize: 18,
     fontWeight: "700",
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    marginBottom: 8,
-    marginLeft: 8,
+    color: onboarding.ink,
+    marginBottom: 4,
+    marginLeft: 4,
   },
   row: {
-    minHeight: 48,
-    borderRadius: 14,
-    paddingHorizontal: 12,
+    minHeight: 52,
+    borderRadius: 16,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
+    backgroundColor: onboarding.surface,
   },
+  rowSelected: {
+    backgroundColor: onboarding.ink,
+  },
+  flag: { fontSize: 20 },
   rowLabel: {
     fontSize: 17,
     fontWeight: "600",
+    color: onboarding.ink,
+  },
+  rowLabelSelected: {
+    color: onboarding.inkText,
   },
 });
