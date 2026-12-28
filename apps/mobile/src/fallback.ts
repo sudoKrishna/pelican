@@ -8,15 +8,17 @@ import {
 
 const STORAGE_KEY = "pelican.local.v1";
 
-export async function readLocalDashboard(): Promise<Dashboard> {
+export async function readLocalDashboard(
+  fallback: Dashboard = createSampleDashboard(),
+): Promise<Dashboard> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return createSampleDashboard();
+      return fallback;
     }
     return dashboardSchema.parse(JSON.parse(raw));
   } catch {
-    return createSampleDashboard();
+    return fallback;
   }
 }
 
