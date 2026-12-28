@@ -19,7 +19,12 @@ import {
   dailyCaloriesForPace,
   estimateTdee,
   feetInchesToCm,
+  FACE_SHAPE_LABELS,
+  METRIC_KEYS,
+  METRIC_LABELS,
+  formatScore,
   generateCustomPlan,
+  generateFaceScan,
   kgToLbs,
   lbsToKg,
   mifflinStJeorBmr,
@@ -68,6 +73,12 @@ import { useAnimatedValue } from "../motion";
 import { writeOnboardingState } from "../storage";
 import { onboarding } from "../theme";
 import pelicanLogo from "../../assets/pelican-logo.jpg";
+import {
+  FirstScanScreen,
+  FocusAreasScreen,
+  SkinProfileScreen,
+  SleepHydrationScreen,
+} from "./LooksOnboarding";
 
 const MONTHS = [
   "January",
@@ -138,9 +149,9 @@ const ACCOMPLISH: {
   { id: "body", icon: "smile", key: "body" },
 ];
 
-const PLAN_STEP = 22;
-const AUTH_STEP = 23;
-const PROGRESS_STEPS = 21;
+const PLAN_STEP = 26;
+const AUTH_STEP = 27;
+const PROGRESS_STEPS = 25;
 
 function daysInMonth(year: number, monthIndex: number): number {
   return new Date(year, monthIndex + 1, 0).getDate();
@@ -207,10 +218,11 @@ export function OnboardingFlow({
 
   async function finish(session: AuthSession) {
     const nextPlan = plan ?? generateCustomPlan(answers);
+    const faceScan = answers.faceScan ?? generateFaceScan(answers);
     const state: OnboardingState = {
       completed: true,
       step: ONBOARDING_STEP_COUNT,
-      answers,
+      answers: { ...answers, faceScan },
       plan: nextPlan,
       session,
     };
@@ -525,22 +537,53 @@ export function OnboardingFlow({
           />
         ) : null}
         {step === 20 ? (
+          <FocusAreasScreen
+            answers={answers}
+            onChange={patch}
+            onContinue={() => go(21, "forward")}
+          />
+        ) : null}
+        {step === 21 ? (
+          <SkinProfileScreen
+            answers={answers}
+            onChange={patch}
+            onContinue={() => go(22, "forward")}
+          />
+        ) : null}
+        {step === 22 ? (
+          <SleepHydrationScreen
+            answers={answers}
+            onChange={patch}
+            onContinue={() => go(23, "forward")}
+          />
+        ) : null}
+        {step === 23 ? (
+          <FirstScanScreen
+            answers={answers}
+            onComplete={(faceScan) => {
+              patch({ faceScan });
+              go(24, "forward");
+            }}
+          />
+        ) : null}
+        {step === 24 ? (
           <CommitScreen
             language={language}
             answers={answers}
             plan={plan ?? generateCustomPlan(answers)}
             onCommitted={() => {
               patch({ committed: true });
-              go(21, "forward");
+              go(25, "forward");
             }}
           />
         ) : null}
-        {step === 21 ? (
+        {step === 25 ? (
           <LoadingScreen
             language={language}
             answers={answers}
             onDone={(next) => {
               setPlan(next);
+              patch({ faceScan: answers.faceScan ?? generateFaceScan(answers) });
               go(PLAN_STEP, "forward");
             }}
           />
@@ -1319,6 +1362,7 @@ function PlanScreen({
         : t(language, "planFollowLose");
   const targetKg =
     plan.goalKind === "maintain" ? answers.weightKg : answers.desiredWeightKg;
+  const scan = answers.faceScan;
   const info = [
     [t(language, "infoWeight"), formatWeight(answers.weightKg, answers.weightUnit)],
     [
@@ -1355,6 +1399,28 @@ function PlanScreen({
         <Text style={onboardingText.title}>{plan.headline}</Text>
         <Text style={onboardingText.subtitle}>{follow}</Text>
         <ProjectedCurve losing={plan.goalKind !== "gain"} />
+        {scan ? (
+          <View style={styles.planCard}>
+            <Text style={styles.planCardTitle}>Face scan</Text>
+            <Text style={styles.planCalories}>
+              {formatScore(scan.overall)}
+              <Text style={styles.peach}>
+                {" "}
+                → {formatScore(scan.potential)} Potential
+              </Text>
+            </Text>
+            <Text style={styles.infoLabel}>
+              {FACE_SHAPE_LABELS[scan.faceShape]} face · {scan.bottleneckTitle}
+            </Text>
+            <Text style={styles.benefit}>{scan.bottleneckDetail}</Text>
+            {METRIC_KEYS.map((key) => (
+              <View key={key} style={styles.infoRow}>
+                <Text style={styles.infoLabel}>{METRIC_LABELS[key]}</Text>
+                <Text style={styles.infoValue}>{formatScore(scan[key])}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.planCard}>
           <Text style={styles.planCardTitle}>{t(language, "dailyRecommendation")}</Text>
           <Text style={styles.planCalories}>{plan.dailyCalories} cal</Text>

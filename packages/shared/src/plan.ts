@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  faceScanSchema,
+  focusAreaSchema,
+  skinConcernSchema,
+  skinTypeSchema,
+  sleepBandSchema,
+  waterBandSchema,
+} from "./looks.js";
 
 export const languageCodeSchema = z.enum([
   "en",
@@ -97,6 +105,12 @@ export const onboardingAnswersSchema = z.object({
   committed: z.boolean(),
   acceptedTerms: z.boolean(),
   marketingOptIn: z.boolean(),
+  focusAreas: z.array(focusAreaSchema).default([]),
+  skinType: skinTypeSchema.nullable().default(null),
+  skinConcern: skinConcernSchema.nullable().default(null),
+  sleepBand: sleepBandSchema.nullable().default(null),
+  waterBand: waterBandSchema.nullable().default(null),
+  faceScan: faceScanSchema.nullable().default(null),
 });
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;
 
@@ -125,7 +139,7 @@ export const authSessionSchema = z.object({
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
-export const ONBOARDING_STEP_COUNT = 23;
+export const ONBOARDING_STEP_COUNT = 27;
 
 export const onboardingStateSchema = z.object({
   completed: z.boolean(),
@@ -161,6 +175,12 @@ export const DEFAULT_ONBOARDING_ANSWERS: OnboardingAnswers = {
   committed: false,
   acceptedTerms: false,
   marketingOptIn: false,
+  focusAreas: [],
+  skinType: null,
+  skinConcern: null,
+  sleepBand: null,
+  waterBand: null,
+  faceScan: null,
 };
 
 const ACTIVITY: Record<WorkoutBand, number> = {
@@ -414,8 +434,8 @@ export function generateCustomPlan(
     goal === "gain"
       ? `Gain ${absDelta} kg by ${dateLabel}`
       : goal === "lose"
-        ? `Lose ${absDelta} kg by ${dateLabel}`
-        : `Maintain ${formatKg(answers.weightKg)} kg through ${dateLabel}`;
+        ? `Lean out ${absDelta} kg by ${dateLabel}`
+        : `Hold a lean baseline through ${dateLabel}`;
 
   return {
     goalKind: goal,
@@ -441,8 +461,8 @@ export function createPlanMilestones(plan: CustomPlan) {
     {
       id: "plan-calories",
       title: `Stay near ${plan.dailyCalories} kcal`,
-      summary: "Log meals and keep today's intake inside your custom range.",
-      category: "Fuel",
+      summary: "Keep intake inside the leanness range so the face stays less puffy.",
+      category: "Debloat",
       sortOrder: 1,
       status: "OPEN" as const,
       completedAt: null,
@@ -452,8 +472,8 @@ export function createPlanMilestones(plan: CustomPlan) {
     {
       id: "plan-protein",
       title: `Hit ${plan.proteinGrams}g protein`,
-      summary: "Anchor each meal with a protein source that fits your diet.",
-      category: "Macros",
+      summary: "Protein protects lean mass while the face and waist tighten.",
+      category: "Leanness",
       sortOrder: 2,
       status: "OPEN" as const,
       completedAt: null,
@@ -462,9 +482,9 @@ export function createPlanMilestones(plan: CustomPlan) {
     },
     {
       id: "plan-move",
-      title: "Move with intention",
-      summary: "A short walk or workout keeps the plan honest.",
-      category: "Body",
+      title: "Walk and hold posture",
+      summary: "A short walk plus a neck drill keeps the jawline reading sharper.",
+      category: "Posture",
       sortOrder: 3,
       status: "OPEN" as const,
       completedAt: null,
@@ -473,9 +493,9 @@ export function createPlanMilestones(plan: CustomPlan) {
     },
     {
       id: "plan-review",
-      title: "Evening review",
-      summary: "Check calories, macros, and tomorrow's first meal.",
-      category: "Reflect",
+      title: "Night protocol",
+      summary: "Finish skincare, hit the sleep cutoff, and set tomorrow's water.",
+      category: "Skin",
       sortOrder: 4,
       status: "OPEN" as const,
       completedAt: null,

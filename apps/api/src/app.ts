@@ -97,6 +97,38 @@ app.post("/milestones/:id/toggle", async (c) => {
   }
 });
 
+app.post("/coach", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    message?: unknown;
+    plan?: { dailyCalories?: unknown; proteinGrams?: unknown };
+    scan?: {
+      overall?: unknown;
+      potential?: unknown;
+      faceShape?: unknown;
+      bottleneckTitle?: unknown;
+      bottleneckDetail?: unknown;
+    } | null;
+  };
+  const message = typeof body.message === "string" ? body.message : "";
+  const calories =
+    typeof body.plan?.dailyCalories === "number" ? body.plan.dailyCalories : null;
+  const scan = body.scan;
+  const reply = [
+    message ? `On "${message}":` : "Looks coach:",
+    typeof scan?.overall === "number" && typeof scan.potential === "number"
+      ? `Score ${scan.overall.toFixed(1)} with potential ${scan.potential.toFixed(1)}.`
+      : "Use the latest face scan as the baseline.",
+    typeof scan?.faceShape === "string" ? `Face shape ${scan.faceShape}.` : "",
+    typeof scan?.bottleneckTitle === "string"
+      ? `${scan.bottleneckTitle}. ${typeof scan.bottleneckDetail === "string" ? scan.bottleneckDetail : ""}`
+      : "Prioritize water, sleep, and the daily protocol.",
+    calories ? `Stay near ${calories} kcal.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return c.json({ reply });
+});
+
 app.get("/progress", async (c) => {
   try {
     return c.json(await getProgress());

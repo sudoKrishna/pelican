@@ -1,6 +1,9 @@
 import {
   dashboardSchema,
+  type CustomPlan,
   type Dashboard,
+  type FaceScanResult,
+  type OnboardingAnswers,
 } from "@pelican/shared";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -47,6 +50,30 @@ export async function toggleMilestoneRemote(
     }
     const payload = (await response.json()) as { dashboard?: unknown };
     return dashboardSchema.parse(payload.dashboard);
+  } catch {
+    return null;
+  }
+}
+
+export async function askCoachRemote(input: {
+  message: string;
+  answers: OnboardingAnswers;
+  plan: CustomPlan;
+  scan: FaceScanResult | null;
+}): Promise<string | null> {
+  if (!process.env.EXPO_PUBLIC_API_URL) {
+    return null;
+  }
+  try {
+    const response = await request("/coach", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const payload = (await response.json()) as { reply?: unknown };
+    return typeof payload.reply === "string" ? payload.reply : null;
   } catch {
     return null;
   }

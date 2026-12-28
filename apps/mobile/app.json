@@ -32,6 +32,13 @@
         {
           "sounds": []
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pelican uses photos for front and side face scans.",
+          "cameraPermission": "Pelican uses the camera for guided face scans."
+        }
       ]
     ]
   }
