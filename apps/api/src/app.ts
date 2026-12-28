@@ -4,6 +4,7 @@ import {
   healthSchema,
   toggleMilestoneSchema,
 } from "@pelican/shared";
+import { generateLegacyCoachReply } from "./coach.js";
 import {
   getDashboard,
   getMilestone,
@@ -12,6 +13,7 @@ import {
   pingDatabase,
   toggleMilestone,
 } from "./store.js";
+import { v1 } from "./v1.js";
 
 export const app = new Hono();
 
@@ -19,8 +21,8 @@ app.use(
   "*",
   cors({
     origin: process.env.CORS_ORIGIN ?? "*",
-    allowMethods: ["GET", "PATCH", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type"],
+    allowMethods: ["GET", "PATCH", "POST", "PUT", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization", "X-User-Id"],
   }),
 );
 
@@ -112,21 +114,26 @@ app.post("/coach", async (c) => {
   const message = typeof body.message === "string" ? body.message : "";
   const calories =
     typeof body.plan?.dailyCalories === "number" ? body.plan.dailyCalories : null;
-  const scan = body.scan;
-  const reply = [
-    message ? `On "${message}":` : "Looks coach:",
-    typeof scan?.overall === "number" && typeof scan.potential === "number"
-      ? `Score ${scan.overall.toFixed(1)} with potential ${scan.potential.toFixed(1)}.`
-      : "Use the latest face scan as the baseline.",
-    typeof scan?.faceShape === "string" ? `Face shape ${scan.faceShape}.` : "",
-    typeof scan?.bottleneckTitle === "string"
-      ? `${scan.bottleneckTitle}. ${typeof scan.bottleneckDetail === "string" ? scan.bottleneckDetail : ""}`
-      : "Prioritize water, sleep, and the daily protocol.",
-    calories ? `Stay near ${calories} kcal.` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return c.json({ reply });
+  const scan = body.scan
+    ? {
+        overall: typeof body.scan.overall === "number" ? body.scan.overall : undefined,
+        potential:
+          typeof body.scan.potential === "number" ? body.scan.potential : undefined,
+        faceShape:
+          typeof body.scan.faceShape === "string" ? body.scan.faceShape : undefined,
+        bottleneckTitle:
+          typeof body.scan.bottleneckTitle === "string"
+            ? body.scan.bottleneckTitle
+            : undefined,
+        bottleneckDetail:
+          typeof body.scan.bottleneckDetail === "string"
+            ? body.scan.bottleneckDetail
+            : undefined,
+      }
+    : null;
+  return c.json({
+    reply: generateLegacyCoachReply({ message, calories, scan }),
+  });
 });
 
 app.get("/progress", async (c) => {
@@ -136,3 +143,5 @@ app.get("/progress", async (c) => {
     return c.json({ error: "Database unavailable" }, 503);
   }
 });
+
+app.route("/api/v1", v1);

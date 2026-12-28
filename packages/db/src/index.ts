@@ -1,6 +1,6 @@
 import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/prisma/client.js";
+import { Prisma, PrismaClient } from "./generated/prisma/client.js";
 
 config({ path: "../../.env" });
 config();
@@ -23,5 +23,17 @@ if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
 
-export { PrismaClient };
-export type { Milestone, DailyStreak, MilestoneStatus } from "./generated/prisma/client.js";
+export { PrismaClient, Prisma };
+export type {
+  Milestone,
+  DailyStreak,
+  MilestoneStatus,
+  UserProfile,
+  FaceScan,
+  ProtocolItem,
+  ProtocolCompletion,
+  DrillSession,
+  DailyDebloatLog,
+  MealLog,
+  CoachMessage,
+} from "./generated/prisma/client.js";

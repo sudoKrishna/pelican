@@ -3,9 +3,14 @@ import {
   computeProgress,
   getSpotlight,
   type Dashboard,
+  type DailyStreak,
+  type Milestone,
   type MilestoneStatus,
 } from "@pelican/shared";
+import { pingDatabase, storeMode, todayIso } from "./runtime.js";
 import { serializeMilestone, serializeStreak } from "./serialize.js";
+
+export { pingDatabase };
 
 const seedMilestones = [
   {
@@ -42,14 +47,25 @@ const seedMilestones = [
   },
 ];
 
-export async function pingDatabase(): Promise<boolean> {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    return true;
-  } catch {
-    return false;
-  }
-}
+const memoryMilestones: Milestone[] = seedMilestones.map((item, index) => ({
+  id: `memory-${index + 1}`,
+  title: item.title,
+  summary: item.summary,
+  category: item.category,
+  sortOrder: item.sortOrder,
+  status: item.status ?? "OPEN",
+  completedAt: item.completedAt?.toISOString() ?? null,
+  createdAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: item.completedAt?.toISOString() ?? "2026-12-20T09:00:00.000Z",
+}));
+
+let memoryStreak: DailyStreak = {
+  id: "memory-streak",
+  currentStreak: 4,
+  longestStreak: 11,
+  lastActiveOn: "2026-12-27",
+  updatedAt: "2026-12-27T21:00:00.000Z",
+};
 
 async function ensureSeeded() {
   const count = await prisma.milestone.count();
@@ -120,7 +136,40 @@ async function touchStreak() {
   });
 }
 
+function touchMemoryStreak() {
+  const today = todayIso();
+  if (memoryStreak.lastActiveOn === today) {
+    return memoryStreak;
+  }
+  const yesterday = new Date(`${today}T00:00:00.000Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const nextCurrent =
+    memoryStreak.lastActiveOn === yesterday.toISOString().slice(0, 10)
+      ? memoryStreak.currentStreak + 1
+      : 1;
+  memoryStreak = {
+    ...memoryStreak,
+    currentStreak: nextCurrent,
+    longestStreak: Math.max(memoryStreak.longestStreak, nextCurrent),
+    lastActiveOn: today,
+    updatedAt: new Date().toISOString(),
+  };
+  return memoryStreak;
+}
+
+async function memoryDashboard(): Promise<Dashboard> {
+  const milestones = memoryMilestones.map((item) => ({ ...item }));
+  return {
+    milestones,
+    progress: computeProgress(milestones, { ...memoryStreak }),
+    spotlightId: getSpotlight(milestones)?.id ?? null,
+  };
+}
+
 export async function getDashboard(): Promise<Dashboard> {
+  if ((await storeMode()) === "memory") {
+    return memoryDashboard();
+  }
   await ensureSeeded();
   const [rows, streakRow] = await Promise.all([
     prisma.milestone.findMany({ orderBy: { sortOrder: "asc" } }),
@@ -142,12 +191,31 @@ export async function listMilestones() {
 }
 
 export async function getMilestone(id: string) {
+  if ((await storeMode()) === "memory") {
+    return memoryMilestones.find((item) => item.id === id) ?? null;
+  }
   await ensureSeeded();
   const row = await prisma.milestone.findUnique({ where: { id } });
   return row ? serializeMilestone(row) : null;
 }
 
 export async function toggleMilestone(id: string, status?: MilestoneStatus) {
+  if ((await storeMode()) === "memory") {
+    const current = memoryMilestones.find((item) => item.id === id);
+    if (!current) {
+      return null;
+    }
+    const nextStatus: MilestoneStatus =
+      status ?? (current.status === "DONE" ? "OPEN" : "DONE");
+    current.status = nextStatus;
+    current.completedAt = nextStatus === "DONE" ? new Date().toISOString() : null;
+    current.updatedAt = new Date().toISOString();
+    if (nextStatus === "DONE") {
+      touchMemoryStreak();
+    }
+    return { ...current };
+  }
+
   await ensureSeeded();
   const current = await prisma.milestone.findUnique({ where: { id } });
   if (!current) {
