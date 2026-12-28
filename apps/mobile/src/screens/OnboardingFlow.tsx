@@ -597,12 +597,7 @@ export function OnboardingFlow({
           />
         ) : null}
         {step === AUTH_STEP ? (
-          <AuthScreen
-            language={language}
-            answers={answers}
-            onChange={patch}
-            onFinish={finish}
-          />
+          <AuthScreen language={language} onFinish={finish} />
         ) : null}
       </ScreenTransition>
       <LanguageSheet
@@ -1473,32 +1468,30 @@ function MacroChip({ label, value }: { label: string; value: string }) {
 
 function AuthScreen({
   language,
-  answers,
-  onChange,
   onFinish,
 }: {
   language: LanguageCode;
-  answers: OnboardingAnswers;
-  onChange: (partial: Partial<OnboardingAnswers>) => void;
   onFinish: (session: AuthSession) => Promise<void>;
 }) {
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [entry, setEntry] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const canSubmit = entry.trim().length > 0 && !submitting;
 
-  async function submitEmail() {
-    if (!answers.acceptedTerms) {
-      setError(t(language, "needTerms"));
+  async function handleSubmit() {
+    const value = entry.trim();
+    if (!value || submitting) {
       return;
     }
-    if (!email.includes("@")) {
-      setError(t(language, "invalidEmail"));
-      return;
+    setSubmitting(true);
+    try {
+      await onFinish({
+        method: "email",
+        email: value,
+        signedInAt: new Date().toISOString(),
+      });
+    } finally {
+      setSubmitting(false);
     }
-    await onFinish({
-      method: "email",
-      email,
-      signedInAt: new Date().toISOString(),
-    });
   }
 
   return (
@@ -1506,55 +1499,27 @@ function AuthScreen({
       style={styles.auth}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <Image source={pelicanLogo} style={styles.authLogo} />
-      <Text style={[onboardingText.title, { textAlign: "center" }]}>
-        {t(language, "createAccount")}
-      </Text>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        placeholder={t(language, "email")}
-        placeholderTextColor={onboarding.muted}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        style={styles.input}
-      />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <ContinueButton
-        label={t(language, "continue")}
-        enabled
-        onPress={() => void submitEmail()}
-      />
-      <Checkbox
-        checked={answers.acceptedTerms}
-        label={t(language, "termsLabel")}
-        onPress={() => onChange({ acceptedTerms: !answers.acceptedTerms })}
-      />
-      <Checkbox
-        checked={answers.marketingOptIn}
-        label={t(language, "marketingLabel")}
-        onPress={() => onChange({ marketingOptIn: !answers.marketingOptIn })}
-      />
-    </KeyboardAvoidingView>
-  );
-}
-
-function Checkbox({
-  checked,
-  label,
-  onPress,
-}: {
-  checked: boolean;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable onPress={onPress} style={styles.checkRow}>
-      <View style={[styles.box, checked ? styles.boxOn : null]}>
-        {checked ? <CheckMark size={13} color="#FFFFFF" /> : null}
+      <View style={styles.authBody}>
+        <Image source={pelicanLogo} style={styles.authLogo} />
+        <Text style={styles.authTitle}>{t(language, "createAccount")}</Text>
+        <TextInput
+          value={entry}
+          onChangeText={setEntry}
+          placeholder={t(language, "quickEntryPlaceholder")}
+          placeholderTextColor="#8E8E93"
+          autoCapitalize="sentences"
+          autoCorrect
+          returnKeyType="done"
+          onSubmitEditing={handleSubmit}
+          style={styles.input}
+        />
+        <ContinueButton
+          label={t(language, "continue")}
+          enabled={canSubmit}
+          onPress={() => void handleSubmit()}
+        />
       </View>
-      <Text style={styles.checkLabel}>{label}</Text>
-    </Pressable>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -1842,30 +1807,34 @@ const styles = StyleSheet.create({
   infoValue: { color: onboarding.ink, fontWeight: "500" },
   benefitRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   benefit: { flex: 1, color: onboarding.ink, fontSize: 15, lineHeight: 22, fontWeight: "400" },
-  auth: { flex: 1, paddingHorizontal: 24, paddingTop: 24, gap: 12 },
-  authLogo: { width: 64, height: 64, borderRadius: 16, alignSelf: "center" },
-  input: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: onboarding.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: onboarding.ink,
-    fontWeight: "400",
+  auth: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 24,
   },
-  error: { color: onboarding.danger, fontWeight: "400" },
-  checkRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
-  box: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: onboarding.border,
-    alignItems: "center",
+  authBody: {
+    flex: 1,
     justifyContent: "center",
-    marginTop: 1,
+    gap: 16,
   },
-  boxOn: { backgroundColor: onboarding.ink, borderColor: onboarding.ink },
-  checkLabel: { flex: 1, color: onboarding.subtitle, lineHeight: 20, fontWeight: "400" },
+  authLogo: { width: 56, height: 56, borderRadius: 14, alignSelf: "center" },
+  authTitle: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "400",
+    letterSpacing: -0.6,
+    color: "#000000",
+    textAlign: "center",
+  },
+  input: {
+    height: 52,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "#E5E5EA",
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    color: "#000000",
+    fontWeight: "400",
+    backgroundColor: "#FFFFFF",
+  },
 });
