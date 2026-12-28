@@ -21,13 +21,12 @@ The web and mobile apps read and toggle milestones through `apps/api`. If the AP
 
 - Node.js 22.12+
 - pnpm 10+
-- PostgreSQL 14+ (optional for the first UI preview)
+- Neon.tech serverless PostgreSQL (primary), or local PostgreSQL 14+ (optional for the first UI preview)
 
 ## Setup
 
 ```bash
 pnpm install
-cp .env.example .env
 pnpm db:generate
 ```
 
@@ -35,25 +34,40 @@ pnpm db:generate
 
 ### Environment
 
-`.env.example` includes:
+Set these in the process environment (or a local `.env` that you create yourself; it is gitignored):
 
-- `DATABASE_URL` — PostgreSQL connection string
+- `DATABASE_URL` — Neon pooled PostgreSQL URL for API runtime queries (`-pooler` host, `sslmode=require`)
+- `DIRECT_URL` — Neon direct/unpooled PostgreSQL URL for Prisma CLI migrations (falls back to `DATABASE_URL`)
 - `API_PORT`, `API_URL`, `CORS_ORIGIN` — API server settings
 - `OPENAI_API_KEY`, `XAI_API_KEY` — optional coach and scan scoring keys
 - `PELICAN_STORE=memory` — force the in-memory API store
 - `NEXT_PUBLIC_API_URL` — web client API URL
 - `EXPO_PUBLIC_API_URL` — mobile client API URL
 
-Copy the example file to `.env` at the repo root. The API and Prisma config load that file automatically. For the Next.js app, you can also place `NEXT_PUBLIC_API_URL` in `apps/web/.env.local`. For Expo, set `EXPO_PUBLIC_API_URL` before `pnpm --filter mobile start`. On a physical device, use your machine's LAN IP instead of `localhost`.
+The API and Prisma config load a repo-root `.env` automatically when that file exists. For the Next.js app, you can also place `NEXT_PUBLIC_API_URL` in `apps/web/.env.local`. For Expo, set `EXPO_PUBLIC_API_URL` before `pnpm --filter mobile start`. On a physical device, use your machine's LAN IP instead of `localhost`.
 
 ## Database
 
-Create the database, then generate the client and apply the schema:
+Neon.tech is the primary PostgreSQL provider. In the Neon console, copy both connection strings:
+
+1. **Pooled** (`DATABASE_URL`) — hostname includes `-pooler`. Used by the API at runtime.
+2. **Direct** (`DIRECT_URL`) — hostname without `-pooler`. Used by Prisma CLI for `prisma migrate deploy` and `prisma migrate dev`.
+
+Keep the SSL query parameters Neon provides, typically `sslmode=require` or `sslmode=require&channel_binding=require`. Example shapes (replace the placeholders with your Neon values):
+
+```bash
+DATABASE_URL="postgresql://USER:PASSWORD@HOST-pooler.REGION.aws.neon.tech/DBNAME?sslmode=require&channel_binding=require"
+DIRECT_URL="postgresql://USER:PASSWORD@HOST.REGION.aws.neon.tech/DBNAME?sslmode=require&channel_binding=require"
+```
+
+Local PostgreSQL still works: set `DATABASE_URL` to your local instance and omit `DIRECT_URL`.
+
+Generate the client and apply the schema:
 
 ```bash
 pnpm db:generate
-pnpm db:push
-# or
+pnpm --filter @pelican/db db:migrate:deploy
+# or, for local development migrations
 pnpm db:migrate
 pnpm db:seed
 ```
@@ -63,6 +77,9 @@ Useful Prisma scripts in `@pelican/db`:
 - `db:generate` — generate Prisma Client
 - `db:push` — push the schema without creating a migration
 - `db:migrate` — create and apply a development migration
+- `db:migrate:deploy` — apply existing migrations over the direct Neon connection
+
+If `DATABASE_URL` is unset, `PELICAN_STORE=memory`, or Neon/Postgres is unreachable, the API falls back to the in-memory store.
 
 ## Run
 
@@ -97,7 +114,7 @@ pnpm check-types
 pnpm test
 ```
 
-The API serves the looksmaxxing product under `/api/v1`. Authenticate with `POST /api/v1/auth/session`, then send `Authorization: Bearer <token>` or `X-User-Id`. If Postgres is unavailable, the API falls back to an in-memory store.
+The API serves the looksmaxxing product under `/api/v1`. Authenticate with `POST /api/v1/auth/session`, then send `Authorization: Bearer <token>` or `X-User-Id`. If `DATABASE_URL` is unset or Neon/Postgres is unavailable, the API falls back to an in-memory store.
 
 ## Design
 
