@@ -1,0 +1,28 @@
+{
+  "name": "@pelican/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "lint": "eslint .",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@pelican/db": "workspace:*",
+    "@pelican/shared": "workspace:*",
+    "dotenv": "^18.0.10",
+    "hono": "^4.13.28"
+  },
+  "devDependencies": {
+    "@pelican/eslint-config": "workspace:*",
+    "@pelican/typescript-config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "eslint": "^9.39.5",
+    "tsx": "^4.23.16",
+    "typescript": "5.9.3"
+  }
+}

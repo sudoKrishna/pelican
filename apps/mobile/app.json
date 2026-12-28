@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Pelican",
+    "slug": "pelican",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/pelican-logo.jpg",
+    "scheme": "pelican",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/pelican-logo.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.pelican.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/pelican-logo.jpg",
+        "backgroundColor": "#000000"
+      },
+      "package": "dev.pelican.mobile"
+    },
+    "web": {
+      "favicon": "./assets/pelican-logo.jpg"
+    }
+  }
+}
