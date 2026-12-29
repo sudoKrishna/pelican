@@ -14,6 +14,55 @@ const COACH_KEY = "pelican.coach.v1";
 const SCAN_DRAFT_KEY = "pelican.scanDraft.v1";
 const UI_KEY = "pelican.ui.v1";
 
+const memoryStore = new Map<string, string>();
+let nativeStorageUnavailable = false;
+
+function memoryGetItem(key: string): string | null {
+  return memoryStore.has(key) ? (memoryStore.get(key) ?? null) : null;
+}
+
+async function storageGetItem(key: string): Promise<string | null> {
+  if (nativeStorageUnavailable) {
+    return memoryGetItem(key);
+  }
+  try {
+    const value = await AsyncStorage.getItem(key);
+    if (value === null) {
+      memoryStore.delete(key);
+    } else {
+      memoryStore.set(key, value);
+    }
+    return value;
+  } catch {
+    nativeStorageUnavailable = true;
+    return memoryGetItem(key);
+  }
+}
+
+async function storageSetItem(key: string, value: string): Promise<void> {
+  memoryStore.set(key, value);
+  if (nativeStorageUnavailable) {
+    return;
+  }
+  try {
+    await AsyncStorage.setItem(key, value);
+  } catch {
+    nativeStorageUnavailable = true;
+  }
+}
+
+async function storageRemoveItem(key: string): Promise<void> {
+  memoryStore.delete(key);
+  if (nativeStorageUnavailable) {
+    return;
+  }
+  try {
+    await AsyncStorage.removeItem(key);
+  } catch {
+    nativeStorageUnavailable = true;
+  }
+}
+
 export const EMPTY_ONBOARDING_STATE: OnboardingState = {
   completed: false,
   step: 1,
@@ -132,7 +181,7 @@ function coerceOnboardingState(raw: unknown): OnboardingState {
 export async function readOnboardingState(): Promise<OnboardingState> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      const raw = await storageGetItem(STORAGE_KEY);
       if (!raw) {
         return emptyOnboardingState();
       }
@@ -148,7 +197,11 @@ export async function readOnboardingState(): Promise<OnboardingState> {
 }
 
 export async function writeOnboardingState(state: OnboardingState) {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    await storageSetItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Persistence is best-effort; callers must still be able to continue.
+  }
 }
 
 function isScanDraft(value: unknown): value is ScanDraft {
@@ -167,7 +220,7 @@ function isScanDraft(value: unknown): value is ScanDraft {
 
 export async function readScanDraft(): Promise<ScanDraft | null> {
   try {
-    const raw = await AsyncStorage.getItem(SCAN_DRAFT_KEY);
+    const raw = await storageGetItem(SCAN_DRAFT_KEY);
     if (!raw) {
       return null;
     }
@@ -179,11 +232,19 @@ export async function readScanDraft(): Promise<ScanDraft | null> {
 }
 
 export async function writeScanDraft(draft: ScanDraft) {
-  await AsyncStorage.setItem(SCAN_DRAFT_KEY, JSON.stringify(draft));
+  try {
+    await storageSetItem(SCAN_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Persistence is best-effort; callers must still be able to continue.
+  }
 }
 
 export async function clearScanDraft() {
-  await AsyncStorage.removeItem(SCAN_DRAFT_KEY);
+  try {
+    await storageRemoveItem(SCAN_DRAFT_KEY);
+  } catch {
+    // Persistence is best-effort; callers must still be able to continue.
+  }
 }
 
 function isDashboardTab(value: unknown): value is DashboardTab {
@@ -197,7 +258,7 @@ function isDashboardTab(value: unknown): value is DashboardTab {
 
 export async function readDashboardUiState(): Promise<DashboardUiState> {
   try {
-    const raw = await AsyncStorage.getItem(UI_KEY);
+    const raw = await storageGetItem(UI_KEY);
     if (!raw) {
       return { ...EMPTY_DASHBOARD_UI_STATE };
     }
@@ -212,7 +273,11 @@ export async function readDashboardUiState(): Promise<DashboardUiState> {
 }
 
 export async function writeDashboardUiState(state: DashboardUiState) {
-  await AsyncStorage.setItem(UI_KEY, JSON.stringify(state));
+  try {
+    await storageSetItem(UI_KEY, JSON.stringify(state));
+  } catch {
+    // Persistence is best-effort; callers must still be able to continue.
+  }
 }
 
 export async function resetOnboardingState(
@@ -225,21 +290,25 @@ export async function resetOnboardingState(
     plan: null,
     session: null,
   };
-  await writeOnboardingState(next);
-  await Promise.all([
-    AsyncStorage.removeItem(DAILY_KEY),
-    AsyncStorage.removeItem(SCANS_KEY),
-    AsyncStorage.removeItem(COACH_KEY),
-    AsyncStorage.removeItem(SCAN_DRAFT_KEY),
-    AsyncStorage.removeItem(UI_KEY),
-  ]);
+  try {
+    await writeOnboardingState(next);
+    await Promise.all([
+      storageRemoveItem(DAILY_KEY),
+      storageRemoveItem(SCANS_KEY),
+      storageRemoveItem(COACH_KEY),
+      storageRemoveItem(SCAN_DRAFT_KEY),
+      storageRemoveItem(UI_KEY),
+    ]);
+  } catch {
+    // Still return the reset state so replay can continue.
+  }
   return next;
 }
 
 export async function readDailyState(): Promise<DailyState> {
   const today = todayKey();
   try {
-    const raw = await AsyncStorage.getItem(DAILY_KEY);
+    const raw = await storageGetItem(DAILY_KEY);
     if (!raw) {
       return emptyDailyState(today);
     }
@@ -263,12 +332,16 @@ export async function readDailyState(): Promise<DailyState> {
 }
 
 export async function writeDailyState(state: DailyState) {
-  await AsyncStorage.setItem(DAILY_KEY, JSON.stringify(state));
+  try {
+    await storageSetItem(DAILY_KEY, JSON.stringify(state));
+  } catch {
+    // Persistence is best-effort; callers must still be able to continue.
+  }
 }
 
 export async function readScanHistory(): Promise<FaceScanResult[]> {
   try {
-    const raw = await AsyncStorage.getItem(SCANS_KEY);
+    const raw = await storageGetItem(SCANS_KEY);
     if (!raw) {
       return [];
     }
@@ -286,7 +359,11 @@ export async function readScanHistory(): Promise<FaceScanResult[]> {
 }
 
 export async function writeScanHistory(scans: FaceScanResult[]) {
-  await AsyncStorage.setItem(SCANS_KEY, JSON.stringify(scans));
+  try {
+    await storageSetItem(SCANS_KEY, JSON.stringify(scans));
+  } catch {
+    // Persistence is best-effort; callers must still be able to continue.
+  }
 }
 
 export async function appendScan(scan: FaceScanResult): Promise<FaceScanResult[]> {
@@ -298,7 +375,7 @@ export async function appendScan(scan: FaceScanResult): Promise<FaceScanResult[]
 
 export async function readCoachMessages(): Promise<CoachMessage[]> {
   try {
-    const raw = await AsyncStorage.getItem(COACH_KEY);
+    const raw = await storageGetItem(COACH_KEY);
     if (!raw) {
       return [];
     }
@@ -310,5 +387,9 @@ export async function readCoachMessages(): Promise<CoachMessage[]> {
 }
 
 export async function writeCoachMessages(messages: CoachMessage[]) {
-  await AsyncStorage.setItem(COACH_KEY, JSON.stringify(messages));
+  try {
+    await storageSetItem(COACH_KEY, JSON.stringify(messages));
+  } catch {
+    // Persistence is best-effort; callers must still be able to continue.
+  }
 }

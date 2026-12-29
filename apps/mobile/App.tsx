@@ -10,6 +10,7 @@ import {
 import { DashboardScreen } from "./src/screens/DashboardScreen";
 import { OnboardingFlow } from "./src/screens/OnboardingFlow";
 import {
+  EMPTY_ONBOARDING_STATE,
   readOnboardingState,
   resetOnboardingState,
   writeScanHistory,
@@ -23,10 +24,20 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const state = await readOnboardingState();
-      if (!cancelled) {
-        setOnboarding(state);
-        setReady(true);
+      try {
+        const state = await readOnboardingState();
+        if (!cancelled) {
+          setOnboarding(state);
+          setReady(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setOnboarding({
+            ...EMPTY_ONBOARDING_STATE,
+            answers: { ...EMPTY_ONBOARDING_STATE.answers },
+          });
+          setReady(true);
+        }
       }
     }
     void load();
@@ -51,7 +62,17 @@ export default function App() {
             plan={onboarding.plan}
             answers={onboarding.answers}
             onReplay={() => {
-              void resetOnboardingState(onboarding.answers.language).then(setOnboarding);
+              void resetOnboardingState(onboarding.answers.language)
+                .then(setOnboarding)
+                .catch(() => {
+                  setOnboarding({
+                    completed: false,
+                    step: 1,
+                    answers: onboarding.answers,
+                    plan: null,
+                    session: null,
+                  });
+                });
             }}
           />
         ) : (
@@ -63,8 +84,10 @@ export default function App() {
               const faceScan =
                 state.answers.faceScan ?? generateFaceScan(state.answers);
               const answers = { ...state.answers, faceScan };
-              void writeScanHistory([faceScan]);
               setOnboarding({ ...state, answers, plan, completed: true });
+              void writeScanHistory([faceScan]).catch(() => {
+                // Dashboard navigation already happened with in-memory state.
+              });
             }}
           />
         )}

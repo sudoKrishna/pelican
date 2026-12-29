@@ -204,26 +204,37 @@ export function OnboardingFlow({
       plan,
       session: null,
     };
-    await writeOnboardingState(state);
+    try {
+      await writeOnboardingState(state);
+    } catch {
+      // Camera capture should still open if persistence fails.
+    }
     onProgress?.(state);
   }
 
   useEffect(() => {
     let cancelled = false;
     async function hydrate() {
-      const stored = await readOnboardingState();
-      if (cancelled) {
-        return;
-      }
-      if (!stored.completed) {
-        const nextStep = stored.session ? ONBOARDING_STEP_COUNT : stored.step;
-        if (nextStep >= stepRef.current) {
-          setStep(nextStep);
-          setAnswers(stored.answers);
-          setPlan(stored.plan);
+      try {
+        const stored = await readOnboardingState();
+        if (cancelled) {
+          return;
+        }
+        if (!stored.completed) {
+          const nextStep = stored.session ? ONBOARDING_STEP_COUNT : stored.step;
+          if (nextStep >= stepRef.current) {
+            setStep(nextStep);
+            setAnswers(stored.answers);
+            setPlan(stored.plan);
+          }
+        }
+      } catch {
+        // Keep the in-memory onboarding state if hydration fails.
+      } finally {
+        if (!cancelled) {
+          setHydrated(true);
         }
       }
-      setHydrated(true);
     }
     void hydrate();
     return () => {
@@ -242,7 +253,9 @@ export function OnboardingFlow({
       plan,
       session: null,
     };
-    void writeOnboardingState(state);
+    void writeOnboardingState(state).catch(() => {
+      // Step changes should still update in-memory progress.
+    });
     onProgress?.(state);
   }, [answers, hydrated, onProgress, plan, step]);
 
@@ -274,7 +287,11 @@ export function OnboardingFlow({
       plan: nextPlan,
       session,
     };
-    await writeOnboardingState(state);
+    try {
+      await writeOnboardingState(state);
+    } catch {
+      // Completing onboarding should still open the dashboard.
+    }
     onComplete(state);
   }
 

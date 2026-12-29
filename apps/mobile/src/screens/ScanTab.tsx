@@ -43,8 +43,12 @@ export function ScanTab({
   }, []);
 
   async function persistCapturing(next: boolean) {
-    const ui = await readDashboardUiState();
-    await writeDashboardUiState({ ...ui, tab: "scan", scanCapturing: next });
+    try {
+      const ui = await readDashboardUiState();
+      await writeDashboardUiState({ ...ui, tab: "scan", scanCapturing: next });
+    } catch {
+      // Scan capture UI should still open or close if persistence fails.
+    }
   }
 
   if (capturing) {
