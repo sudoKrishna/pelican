@@ -7,6 +7,8 @@ export * from "./meal-plan.js";
 export * from "./billing.js";
 export * from "./concerns.js";
 export * from "./remedies.js";
+export * from "./next-up.js";
+export * from "./concern-trend.js";
 
 export const milestoneStatusSchema = z.enum(["OPEN", "DONE"]);
 export type MilestoneStatus = z.infer<typeof milestoneStatusSchema>;

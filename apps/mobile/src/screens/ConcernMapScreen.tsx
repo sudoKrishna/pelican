@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -11,6 +11,7 @@ import {
   CONCERN_DISCLAIMER,
   CONCERN_LABELS,
   REGION_LABELS,
+  compareConcerns,
   pillarForConcern,
   remedyFor,
   type FaceConcern,
@@ -18,9 +19,32 @@ import {
 } from "@pelican/shared";
 import { addConcernToProtocolRemote } from "../api";
 import { ConcernFace } from "../components/ConcernFace";
+import { Glyph } from "../components/Glyph";
 import { hapticLight, hapticSelection, hapticSuccess } from "../haptics";
-import { appendProtocolExtras } from "../storage";
+import { scheduleRoutineReminders } from "../reminders";
+import {
+  appendProtocolExtras,
+  readConcernHintSeen,
+  writeConcernHintSeen,
+} from "../storage";
 import { editorial } from "../theme";
+
+const SAMPLE_CONCERNS: FaceConcern[] = [
+  {
+    type: "dark_circles",
+    severity: "mild",
+    confidence: 0.5,
+    region: "under_eye_left",
+    note: "Example only. A real scan maps what is visible on your photo.",
+  },
+  {
+    type: "oily_skin",
+    severity: "moderate",
+    confidence: 0.5,
+    region: "nose",
+    note: "Example only. Shine on the nose is a common visible finding.",
+  },
+];
 
 const WEEKS = [0, 2, 4, 8] as const;
 type Track = "natural" | "chemical" | "habits";
@@ -41,12 +65,20 @@ function localPillar(type: FaceConcern["type"]): "skin" | "jaw" | "hair" {
 
 export function ConcernMapScreen({
   scan,
+  previous,
   onClose,
+  onRescan,
 }: {
   scan: FaceScanResult;
+  previous?: FaceScanResult | null;
   onClose: () => void;
+  onRescan?: () => void;
 }) {
-  const concerns = useMemo(() => scan.concerns ?? [], [scan.concerns]);
+  const realConcerns = useMemo(() => scan.concerns ?? [], [scan.concerns]);
+  const example = realConcerns.length === 0;
+  const concerns = example ? SAMPLE_CONCERNS : realConcerns;
+  const trends = compareConcerns(previous?.concerns ?? [], realConcerns);
+  const [hint, setHint] = useState(false);
   const [selected, setSelected] = useState<FaceConcern | null>(concerns[0] ?? null);
   const [track, setTrack] = useState<Track>("natural");
   const [week, setWeek] = useState<(typeof WEEKS)[number]>(0);
@@ -57,6 +89,14 @@ export function ConcernMapScreen({
   const heal = healAmount(week);
 
   const photoMarkers = concerns;
+  const source =
+    scan.scoringMode === "vision" ? "ai" : scan.frontUri || scan.id ? "fallback" : "none";
+
+  useEffect(() => {
+    void readConcernHintSeen().then((seen) => {
+      if (!seen) setHint(true);
+    });
+  }, []);
 
   async function addToProtocol() {
     if (!selected || !remedy) {
@@ -79,7 +119,8 @@ export function ConcernMapScreen({
         track,
       });
     }
-    setNote("Added to your Protocol.");
+    await scheduleRoutineReminders(`${CONCERN_LABELS[selected.type]} routine`);
+    setNote("Added");
   }
 
   return (
@@ -96,8 +137,35 @@ export function ConcernMapScreen({
         <Text style={styles.title}>Concern map</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {typeof __DEV__ !== "undefined" && __DEV__ ? (
+          <Text style={styles.copy}>Source: {source}</Text>
+        ) : null}
+        {example ? (
+          <View style={styles.sheet}>
+            <Text style={styles.concernTitle}>Scan with good light to map your skin</Text>
+            <Text style={styles.copy}>
+              This scan did not map a visible concern. The face below is an example, not your result.
+            </Text>
+            {onRescan ? (
+              <Pressable style={styles.cta} onPress={onRescan}>
+                <Text style={styles.ctaLabel}>Rescan</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        {hint ? (
+          <Pressable
+            onPress={() => {
+              setHint(false);
+              void writeConcernHintSeen();
+            }}
+          >
+            <Text style={styles.copy}>Tap a pulsing marker to see the fix.</Text>
+          </Pressable>
+        ) : null}
         <Text style={styles.copy}>
-          Drag to rotate. Pinch to zoom. Tap a peach marker to see where it sits and how to care for it.
+          {example ? "Example map. " : ""}
+          Drag to rotate. Pinch to zoom. Tap a peach marker.
         </Text>
         <View style={styles.toggles}>
           <Pressable
@@ -186,11 +254,29 @@ export function ConcernMapScreen({
           Markers fade and shrink as a visual guide. Your photo is not altered.
         </Text>
 
-        {concerns.length === 0 ? (
-          <Text style={styles.copy}>
-            This scan did not map a visible concern. A guided or offline scan cannot judge the photo.
-          </Text>
-        ) : null}
+        {concerns.map((concern) => {
+          const trend = trends.find(
+            (item) => item.type === concern.type && item.region === concern.region,
+          );
+          return (
+            <Pressable
+              key={`${concern.type}:${concern.region}`}
+              style={styles.row}
+              onPress={() => {
+                void hapticSelection();
+                setSelected(concern);
+              }}
+            >
+              <Glyph name="target" size={18} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{CONCERN_LABELS[concern.type]}</Text>
+                <Text style={styles.copy}>{remedyFor(concern.type).natural[0]}</Text>
+                {trend ? <Text style={styles.copy}>{trend.change}</Text> : null}
+              </View>
+              <Text style={styles.pill}>{concern.severity}</Text>
+            </Pressable>
+          );
+        })}
 
         {selected && remedy ? (
           <View style={styles.sheet}>
@@ -234,7 +320,7 @@ export function ConcernMapScreen({
               </Text>
             ))}
             <Pressable style={styles.cta} onPress={() => void addToProtocol()}>
-              <Text style={styles.ctaLabel}>Add to my Protocol</Text>
+              <Text style={styles.ctaLabel}>{note === "Added" ? "Added" : "Start this routine"}</Text>
             </Pressable>
             {note ? <Text style={styles.copy}>{note}</Text> : null}
           </View>
@@ -324,4 +410,25 @@ const styles = StyleSheet.create({
   },
   ctaLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "500" },
   disclaimer: { fontSize: 12, lineHeight: 18, color: editorial.muted },
+  row: {
+    minHeight: 64,
+    borderRadius: 16,
+    backgroundColor: editorial.surface,
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  rowTitle: { fontSize: 15, fontWeight: "500", color: editorial.ink },
+  pill: {
+    fontSize: 11,
+    fontWeight: "500",
+    color: editorial.ink,
+    backgroundColor: editorial.peachFill,
+    overflow: "hidden",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    textTransform: "capitalize",
+  },
 });

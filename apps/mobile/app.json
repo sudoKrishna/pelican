@@ -40,7 +40,8 @@
           "cameraPermission": "Pelican uses the camera for guided face scans."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-video"
     ]
   }
 }

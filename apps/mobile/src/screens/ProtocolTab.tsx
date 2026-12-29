@@ -2,11 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { OnboardingAnswers } from "@pelican/shared";
 import { Glyph } from "../components/Glyph";
+import { EXERCISES, type ExerciseId } from "../exercises";
 import {
-  DRILLS,
   PILLARS,
   buildProtocol,
-  type DrillId,
   type ProtocolPillar,
 } from "../protocol";
 import { readProtocolExtras, type ProtocolExtra } from "../storage";
@@ -14,13 +13,14 @@ import { editorial } from "../theme";
 
 export function ProtocolTab({
   answers,
-  onStartDrill,
+  onOpenExercise,
 }: {
   answers: OnboardingAnswers;
-  onStartDrill: (id: DrillId) => void;
+  onOpenExercise: (id: ExerciseId) => void;
 }) {
   const [pillar, setPillar] = useState<ProtocolPillar | "all">("all");
   const [extras, setExtras] = useState<ProtocolExtra[]>([]);
+  const [seeAll, setSeeAll] = useState(false);
   const items = useMemo(() => buildProtocol(answers), [answers]);
   const visible = [
     ...extras
@@ -41,8 +41,8 @@ export function ProtocolTab({
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <Text style={styles.kicker}>30-day protocol</Text>
-      <Text style={styles.title}>Routines</Text>
+      <Text style={styles.kicker}>Routine</Text>
+      <Text style={styles.title}>Today's practice</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         <FilterChip
           label="All"
@@ -59,23 +59,29 @@ export function ProtocolTab({
         ))}
       </ScrollView>
 
-      <Text style={styles.section}>Guided drills</Text>
-      {DRILLS.map((drill) => (
+      <Text style={styles.section}>Exercises</Text>
+      {EXERCISES.map((exercise) => (
         <Pressable
-          key={drill.id}
+          key={exercise.id}
           style={styles.drill}
-          onPress={() => onStartDrill(drill.id)}
+          onPress={() => onOpenExercise(exercise.id)}
         >
-          <View>
-            <Text style={styles.drillTitle}>{drill.title}</Text>
-            <Text style={styles.drillMeta}>{drill.seconds}s · marks Today complete</Text>
+          <Glyph name={exercise.icon} size={20} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.drillTitle}>{exercise.title}</Text>
+            <Text style={styles.drillMeta}>
+              {exercise.area} · {exercise.reps}
+            </Text>
           </View>
           <Glyph name="play-circle" size={22} />
         </Pressable>
       ))}
 
-      <Text style={styles.section}>This month</Text>
-      {visible.map((item) => (
+      <Pressable onPress={() => setSeeAll((value) => !value)}>
+        <Text style={styles.drillMeta}>{seeAll ? "Hide month plan" : "See all"}</Text>
+      </Pressable>
+      {seeAll ? <Text style={styles.section}>This month</Text> : null}
+      {(seeAll ? visible : visible.slice(0, 3)).map((item) => (
         <View key={item.id} style={styles.item}>
           <Text style={styles.day}>{item.day === 0 ? "Added" : `Day ${item.day}`}</Text>
           <Text style={styles.itemTitle}>{item.title}</Text>

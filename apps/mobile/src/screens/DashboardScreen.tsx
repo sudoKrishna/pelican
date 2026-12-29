@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   FACE_SHAPE_LABELS,
   formatScore,
@@ -16,6 +16,9 @@ import {
 } from "../api";
 import { DrillTimer } from "../components/DrillTimer";
 import { TabBar, type AppTab } from "../components/TabBar";
+import { openManageSubscription } from "../billing";
+import { exerciseById, type ExerciseId } from "../exercises";
+import { ExerciseScreen } from "./ExerciseScreen";
 import { hapticLight, hapticSuccess } from "../haptics";
 import {
   DRILLS,
@@ -26,10 +29,12 @@ import {
 import {
   appendScan,
   emptyDailyState,
+  readCoachMarksDone,
   readCoachMessages,
   readDailyState,
   readDashboardUiState,
   readScanHistory,
+  writeCoachMarksDone,
   todayKey,
   writeCoachMessages,
   writeDailyState,
@@ -65,6 +70,9 @@ export function DashboardScreen({
   const [scans, setScans] = useState<FaceScanResult[]>([]);
   const [messages, setMessages] = useState<CoachMessage[]>([]);
   const [drill, setDrill] = useState<Drill | null>(null);
+  const [exerciseId, setExerciseId] = useState<ExerciseId | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [coachStep, setCoachStep] = useState<number | null>(null);
   const [offline, setOffline] = useState(false);
   const [overlay, setOverlay] = useState<"meal-plan" | "snap" | "paywall" | null>(
     null,
@@ -110,6 +118,10 @@ export function DashboardScreen({
         }
         setDaily(nextDaily);
         setScans(seeded);
+        const marksDone = await readCoachMarksDone();
+        if (!marksDone) {
+          setCoachStep(0);
+        }
         setTab(ui.scanCapturing ? "scan" : ui.tab);
         if (coach.length === 0) {
           const latest = seeded[seeded.length - 1];
@@ -239,6 +251,43 @@ export function DashboardScreen({
       />
     );
   }
+  if (exerciseId) {
+    const exercise = exerciseById(exerciseId);
+    if (exercise) {
+      return <ExerciseScreen exercise={exercise} onClose={() => setExerciseId(null)} />;
+    }
+  }
+  if (profileOpen) {
+    return (
+      <View style={styles.profile}>
+        <Pressable onPress={() => setProfileOpen(false)}>
+          <Text style={styles.profileClose}>Close</Text>
+        </Pressable>
+        <Text style={styles.profileTitle}>Profile</Text>
+        <Text style={styles.profileLine}>{plan.headline}</Text>
+        <Pressable
+          style={styles.profileBtn}
+          onPress={() => {
+            setProfileOpen(false);
+            setOverlay("paywall");
+          }}
+        >
+          <Text style={styles.profileBtnLabel}>Plans</Text>
+        </Pressable>
+        <Pressable
+          style={styles.profileBtn}
+          onPress={() => {
+            void openManageSubscription();
+          }}
+        >
+          <Text style={styles.profileBtnLabel}>Manage subscription</Text>
+        </Pressable>
+        <Pressable style={styles.profileBtn} onPress={onReplay}>
+          <Text style={styles.profileBtnLabel}>Replay onboarding</Text>
+        </Pressable>
+      </View>
+    );
+  }
   if (overlay === "snap") {
     return (
       <MealSnapSheet
@@ -262,6 +311,7 @@ export function DashboardScreen({
             plan={plan}
             scan={scan}
             daily={daily}
+            scans={scans}
             onToggle={(id) => void toggleItem(id)}
             onAddWater={() => {
               void hapticLight();
@@ -276,7 +326,8 @@ export function DashboardScreen({
             }}
             onOpenScan={() => setTab("scan")}
             onOpenPlan={() => setOverlay("meal-plan")}
-            onOpenPaywall={() => setOverlay("paywall")}
+            onOpenRoutine={() => setTab("protocol")}
+            onOpenProfile={() => setProfileOpen(true)}
             onStartDrill={(id: DrillId) => {
               setDrill(DRILLS.find((item) => item.id === id) ?? null);
             }}
@@ -295,9 +346,7 @@ export function DashboardScreen({
         {tab === "protocol" ? (
           <ProtocolTab
             answers={answers}
-            onStartDrill={(id) => {
-              setDrill(DRILLS.find((item) => item.id === id) ?? null);
-            }}
+            onOpenExercise={(id) => setExerciseId(id)}
           />
         ) : null}
         {tab === "coach" ? (
@@ -315,6 +364,30 @@ export function DashboardScreen({
           />
         ) : null}
       </View>
+      {coachStep != null ? (
+        <View style={styles.coach}>
+          <Text style={styles.coachTitle}>
+            {coachStep === 0
+              ? "Start with Scan"
+              : coachStep === 1
+                ? "Then open Routine"
+                : "Snap a meal from Home"}
+          </Text>
+          <Pressable
+            style={styles.profileBtn}
+            onPress={() => {
+              if (coachStep >= 2) {
+                setCoachStep(null);
+                void writeCoachMarksDone();
+                return;
+              }
+              setCoachStep(coachStep + 1);
+            }}
+          >
+            <Text style={styles.profileBtnLabel}>{coachStep >= 2 ? "Got it" : "Next"}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <TabBar
         tab={tab}
         onChange={(next) => {
@@ -346,4 +419,27 @@ const styles = StyleSheet.create({
     color: editorial.muted,
     paddingTop: 6,
   },
+  profile: { flex: 1, padding: 20, gap: 12, backgroundColor: editorial.canvas },
+  profileClose: { color: editorial.subtitle },
+  profileTitle: { fontSize: 28, fontWeight: "500", color: editorial.ink },
+  profileLine: { fontSize: 15, color: editorial.subtitle },
+  profileBtn: {
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: editorial.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  profileBtnLabel: { color: "#FFFFFF", fontWeight: "500" },
+  coach: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 84,
+    backgroundColor: editorial.ink,
+    borderRadius: 18,
+    padding: 16,
+    gap: 10,
+  },
+  coachTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "500" },
 });
