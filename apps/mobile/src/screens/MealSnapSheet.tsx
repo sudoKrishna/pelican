@@ -10,9 +10,20 @@ import {
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import type { Diet, MealAnalysis } from "@pelican/shared";
+import { matchIndianFood, type Diet, type MealAnalysis } from "@pelican/shared";
 import samplePlate from "../../assets/food/food-dal-rice-bowl.jpg";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { analyzeMealRemote, logMealRemote } from "../api";
+
+async function rememberMealHint(name: string) {
+  try {
+    const raw = await AsyncStorage.getItem("pelican.mealHints.v1");
+    const current = raw ? (JSON.parse(raw) as string[]) : [];
+    await AsyncStorage.setItem("pelican.mealHints.v1", JSON.stringify([name, ...current].slice(0, 8)));
+  } catch {
+    // Hints are optional.
+  }
+}
 import { FoodThumb } from "../components/FoodThumb";
 import { SCAN_MIN_MS, ScanAnimation } from "../components/ScanAnimation";
 import { hapticLight, hapticSuccess } from "../haptics";
@@ -48,6 +59,7 @@ export function MealSnapSheet({
   const [manualName, setManualName] = useState("");
   const [manualCalories, setManualCalories] = useState("420");
   const [localEstimate, setLocalEstimate] = useState(false);
+  const [correcting, setCorrecting] = useState<string | null>(null);
 
   async function analyzePhoto(uri: string) {
     setPhotoUri(uri);
@@ -62,9 +74,17 @@ export function MealSnapSheet({
 
     let next: MealAnalysis | null = null;
     try {
+      let hints: string[] = [];
+      try {
+        const raw = await AsyncStorage.getItem("pelican.mealHints.v1");
+        hints = raw ? (JSON.parse(raw) as string[]) : [];
+      } catch {
+        hints = [];
+      }
       const remote = await analyzeMealRemote({
         photoBase64: compressed?.base64,
         diet,
+        hints,
       });
       if (remote.ok) {
         next = remote.data;
@@ -214,6 +234,33 @@ export function MealSnapSheet({
             portion={portion}
             localEstimate={localEstimate}
             onPortion={setPortion}
+            correcting={correcting}
+            onCorrect={setCorrecting}
+            onPick={(from, to) => {
+              if (!analysis) return;
+              const food = matchIndianFood(to);
+              setAnalysis({
+                ...analysis,
+                items: analysis.items.map((item) =>
+                  item.name === from && food
+                    ? {
+                        ...item,
+                        name: food.name,
+                        calories: food.calories,
+                        proteinGrams: food.proteinGrams,
+                        carbGrams: food.carbGrams,
+                        fatGrams: food.fatGrams,
+                        iconKey: food.iconKey,
+                        oily: food.cooking === "fried" || food.cooking === "oily",
+                        sweet: food.sweet,
+                        foodId: food.id,
+                      }
+                    : item,
+                ),
+              });
+              setCorrecting(null);
+              void rememberMealHint(to);
+            }}
             onLog={() => void logAnalyzed()}
             onAgain={() => {
               setPhase("pick");
@@ -258,6 +305,9 @@ function MealResultCard({
   onPortion,
   onLog,
   onAgain,
+  correcting,
+  onCorrect,
+  onPick,
 }: {
   photoUri: string | null;
   analysis: MealAnalysis;
@@ -265,6 +315,9 @@ function MealResultCard({
   localEstimate: boolean;
   onPortion: (next: number | ((value: number) => number)) => void;
   onLog: () => void;
+  correcting?: string | null;
+  onCorrect?: (name: string) => void;
+  onPick?: (from: string, to: string) => void;
   onAgain: () => void;
 }) {
   const reduceMotion = useReduceMotion();
@@ -350,12 +403,48 @@ function MealResultCard({
       ) : null}
       {analysis.items.map((item) => (
         <View key={item.name} style={styles.item}>
-          <Text style={styles.itemName}>
-            {item.name} · {item.portion}
-          </Text>
-          <Text style={styles.itemMeta}>
-            {Math.round(item.calories * portion)} kcal · {Math.round(item.proteinGrams * portion)}g protein
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <FoodThumb
+              iconKey={
+                item.iconKey === "roti" ||
+                item.iconKey === "dal-rice-bowl" ||
+                item.iconKey === "paneer-tofu" ||
+                item.iconKey === "curd-bowl" ||
+                item.iconKey === "oats" ||
+                item.iconKey === "poha" ||
+                item.iconKey === "salad" ||
+                item.iconKey === "rajma-rice" ||
+                item.iconKey === "chicken" ||
+                item.iconKey === "eggs" ||
+                item.iconKey === "green-veg-bowl" ||
+                item.iconKey === "fruit-bowl" ||
+                item.iconKey === "milk-bottle"
+                  ? item.iconKey
+                  : null
+              }
+              size={44}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemName}>
+                {item.name} · {item.portion}
+              </Text>
+              <Text style={styles.itemMeta}>
+                {Math.round(item.calories * portion)} kcal
+                {item.oily ? " · oily" : ""}
+                {item.sweet ? " · sweet" : ""}
+              </Text>
+            </View>
+          </View>
+          <Pressable onPress={() => onCorrect?.(item.name)}>
+            <Text style={styles.itemMeta}>Not right?</Text>
+          </Pressable>
+          {correcting === item.name
+            ? (item.candidates ?? []).slice(0, 3).map((candidate) => (
+                <Pressable key={candidate.name} onPress={() => onPick?.(item.name, candidate.name)}>
+                  <Text style={styles.itemMeta}>{candidate.name}</Text>
+                </Pressable>
+              ))
+            : null}
         </View>
       ))}
       <View style={styles.portion}>
@@ -367,6 +456,23 @@ function MealResultCard({
           <Text style={styles.portionBtn}>+</Text>
         </Pressable>
       </View>
+      <Text style={styles.itemMeta}>
+        Protein {Math.round(analysis.totals.proteinGrams)}g · sodium {analysis.totals.sodiumMg} mg
+        {analysis.items.some((item) => item.oily) ? " · includes fried or oily food" : ""}
+        {analysis.items.some((item) => item.sweet) ? " · includes a sweet dish" : ""}
+      </Text>
+      {analysis.items.some((item) => item.name === "Poori") ? (
+        <View style={styles.suggest}>
+          <FoodThumb iconKey="roti" size={44} />
+          <Text style={styles.suggestText}>Replace poori with 2 roti and save about 200 kcal.</Text>
+        </View>
+      ) : null}
+      {analysis.totals.proteinGrams < 20 ? (
+        <View style={styles.suggest}>
+          <FoodThumb iconKey="paneer-tofu" size={44} />
+          <Text style={styles.suggestText}>Add curd or paneer for protein.</Text>
+        </View>
+      ) : null}
       {analysis.suggestions.map((suggestion) => (
         <View key={suggestion.text} style={styles.suggest}>
           <FoodThumb iconKey={suggestion.iconKey} size={44} />

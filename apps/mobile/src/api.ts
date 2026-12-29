@@ -250,6 +250,7 @@ export async function analyzeMealRemote(input: {
   photoBase64?: string;
   description?: string;
   diet?: Diet | null;
+  hints?: string[];
 }): Promise<ApiResult<MealAnalysis>> {
   return authed(
     "/api/v1/meals/analyze",

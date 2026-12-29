@@ -6,6 +6,12 @@ import {
 
 export type RemedyTrack = "natural" | "chemical" | "habits";
 
+export const CARE_NOTICE =
+  "Consult a dermatologist or doctor before using, especially if you have sensitive skin, are pregnant, or take other medication. Patch test first.";
+
+export const NUTRITION_NOTICE =
+  "Consult a doctor or dietitian before changing diet or taking a supplement, especially with a medical condition, pregnancy, or very low calories.";
+
 export type ConcernRemedy = {
   type: ConcernType;
   natural: string[];
@@ -36,7 +42,8 @@ export const REMEDY_LIBRARY: Record<ConcernType, ConcernRemedy> = {
       "Salicylic acid 2% on oily, clogged areas.",
       "Benzoyl peroxide 2.5% as a thin spot layer.",
       "Adapalene 0.1% at night. It is OTC in some countries.",
-      "Niacinamide 5-10% in the morning.",
+      "Niacinamide 5-10% in the morning. Example: Minimalist niacinamide 10%.",
+      "Salicylic acid 2% example: Minimalist salicylic acid 2%.",
     ],
     habits: BASE_HABITS,
     am: "Gentle cleanser, niacinamide, light moisturizer, SPF 50.",

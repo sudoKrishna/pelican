@@ -302,6 +302,11 @@ export function ConcernMapScreen({
                 </Pressable>
               ))}
             </View>
+            {track === "chemical" ? (
+              <Text style={styles.copy}>
+                Consult a dermatologist or doctor before using, especially if you have sensitive skin, are pregnant, or take other medication. Patch test first.
+              </Text>
+            ) : null}
             {remedy[track].map((line) => (
               <Text key={line} style={styles.line}>
                 {line}
