@@ -43,13 +43,30 @@ Set these in the process environment (or a local `.env` that you create yourself
 - `DEEPSEEK_PRO_MODEL` — optional higher-quality model for Premium priority AI
 - `OPENAI_API_KEY`, `XAI_API_KEY` — optional fallback coach and scan keys
 - `PELICAN_STORE=memory` — force the in-memory API store
-- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` — optional Razorpay keys for the payment adapter stub. This build still mocks charges
+- `DODO_PAYMENTS_API_KEY` — Dodo Payments API key. When unset, billing stays mocked for local dev
+- `DODO_PAYMENTS_WEBHOOK_SECRET` — Standard Webhooks signing secret for `POST /api/v1/billing/webhook`
+- `DODO_PAYMENTS_ENVIRONMENT` — `test_mode` (default) or `live_mode`
+- `DODO_PRODUCT_PLUS`, `DODO_PRODUCT_PRO`, `DODO_PRODUCT_PREMIUM` — Dodo subscription product ids
 - `NEXT_PUBLIC_API_URL` — web client API URL
 - `EXPO_PUBLIC_API_URL` — mobile client API URL, default `http://localhost:4000`
 
 The API and Prisma config load a repo-root `.env` automatically when that file exists. For Expo, set `EXPO_PUBLIC_API_URL` before starting Metro. On a physical phone, `localhost` is the phone itself, so use the laptop LAN IP, for example `http://192.168.0.201:4000`.
 
-Payments in this PR are mocked behind a `PaymentProvider` interface. Real App Store / Play subscriptions need store billing (for example via RevenueCat) before launch. Razorpay keys are read only if you later enable that adapter.
+## Dodo Payments
+
+Dodo is the primary payment provider when `DODO_PAYMENTS_API_KEY` is set. Test mode uses `https://test.dodopayments.com`; live mode uses `https://live.dodopayments.com`. Checkout supports INR. UPI is available for India (`upi_intent`) when billing country is `IN` and currency is INR.
+
+Dashboard steps:
+
+1. Create three subscription products priced in INR: Plus ₹50/month, Pro ₹150/month, Premium ₹500/month.
+2. On each product, set Trial Period Days to `3`. Dodo paid trials use `trial_amount` on the product price, in paise. The app offers a ₹4 trial, but Dodo requires INR payments of at least ₹5.00, so set Trial Amount to `500` (₹5) — the closest charge Dodo will accept.
+3. Copy the three product ids into `DODO_PRODUCT_PLUS`, `DODO_PRODUCT_PRO`, and `DODO_PRODUCT_PREMIUM`.
+4. Create a webhook pointing at `<API_URL>/api/v1/billing/webhook` and copy the signing secret into `DODO_PAYMENTS_WEBHOOK_SECRET`.
+5. The webhook needs a public URL. For local testing, expose the API with a tunnel such as `cloudflared` or ngrok and use that URL.
+
+The paywall opens Dodo checkout in the browser and returns through `pelican://billing/return`. Entitlements update from the webhook, so the app polls `GET /api/v1/billing/me` for about 15 seconds after return.
+
+Store policy: iOS App Store rules generally require in-app purchase for digital subscriptions unlocked inside the app. Web checkout links have region-specific rules. Google Play has its own billing rules, including user-choice billing in India. Do not ship this web checkout as the only unlock path on store builds without checking current store policy.
 
 ## Database
 

@@ -9,7 +9,8 @@ import {
   type SubscriptionRecord,
 } from "@pelican/shared";
 import { getSubscription, saveSubscription } from "./billing-store.js";
-import { paymentProvider } from "./payments.js";
+import { dodoProvider, paymentProvider } from "./payments.js";
+import { getDodoIds } from "./billing-store.js";
 import type { StoredUser } from "./looks-data.js";
 
 export function listBillingPlans() {
@@ -36,7 +37,59 @@ export async function getBillingMe(user: StoredUser) {
   };
 }
 
+function billingBaseUrl(): string {
+  return (process.env.API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+}
+
+export async function createCheckout(user: StoredUser, plan: PlanId) {
+  const provider = paymentProvider();
+  if (!provider.createCheckout) {
+    const started = await startTrial(user, plan);
+    return {
+      checkout_url: null,
+      mocked: true,
+      ...started,
+    };
+  }
+  const checkout = await provider.createCheckout({
+    customer: {
+      userId: user.id,
+      email: user.email,
+      name: user.displayName,
+    },
+    plan,
+    returnUrl: `${billingBaseUrl()}/api/v1/billing/return`,
+    cancelUrl: `${billingBaseUrl()}/api/v1/billing/return?status=cancelled`,
+  });
+  return {
+    checkout_url: checkout.checkoutUrl,
+    session_id: checkout.sessionId,
+    mocked: false,
+  };
+}
+
+export async function createPortal(user: StoredUser) {
+  const provider = dodoProvider();
+  if (!provider) {
+    return { url: null, mocked: true };
+  }
+  const ids = await getDodoIds(user.id);
+  const customerId =
+    ids.dodoCustomerId ?? (await provider.findCustomerIdByEmail(user.email));
+  if (!customerId) {
+    return { url: null, mocked: false };
+  }
+  const portal = await provider.createPortal({
+    customerId,
+    returnUrl: `${billingBaseUrl()}/api/v1/billing/return`,
+  });
+  return { url: portal.url, mocked: false };
+}
+
 export async function startTrial(user: StoredUser, plan: PlanId) {
+  if (dodoProvider()) {
+    throw Object.assign(new Error("Use checkout"), { status: 409 });
+  }
   const payment = await paymentProvider().startTrial({ userId: user.id, plan });
   const trialEnds = new Date();
   trialEnds.setUTCDate(trialEnds.getUTCDate() + TRIAL_CONFIG.days);

@@ -79,4 +79,5 @@ export type {
   CoachMessage,
   MealPlan,
   Subscription,
+  ProcessedWebhook,
 } from "./generated/prisma/client.js";

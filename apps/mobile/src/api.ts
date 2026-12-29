@@ -332,6 +332,33 @@ export async function startTrialRemote(plan: PlanId): Promise<boolean> {
   return result.ok;
 }
 
+export async function createCheckoutRemote(plan: PlanId): Promise<{
+  checkoutUrl: string | null;
+  mocked: boolean;
+} | null> {
+  const result = await authed(
+    "/api/v1/billing/checkout",
+    { method: "POST", body: JSON.stringify({ plan }) },
+    (value) => value as { checkout_url?: unknown; mocked?: unknown },
+  );
+  if (!result.ok) {
+    return null;
+  }
+  return {
+    checkoutUrl: typeof result.data.checkout_url === "string" ? result.data.checkout_url : null,
+    mocked: Boolean(result.data.mocked),
+  };
+}
+
+export async function createPortalRemote(): Promise<string | null> {
+  const result = await authed(
+    "/api/v1/billing/portal",
+    { method: "POST", body: JSON.stringify({}) },
+    (value) => value as { url?: unknown },
+  );
+  return result.ok && typeof result.data.url === "string" ? result.data.url : null;
+}
+
 export async function fetchDashboard(): Promise<Dashboard | null> {
   try {
     const response = await request("/dashboard");
