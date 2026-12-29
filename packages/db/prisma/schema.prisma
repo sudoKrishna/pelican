@@ -194,6 +194,7 @@ model FaceScan {
   metricNotes          Json
   source               String?
   scoringMode          String      @default("deterministic")
+  concerns             Json?
   scannedAt            DateTime    @default(now())
   createdAt            DateTime    @default(now())
 

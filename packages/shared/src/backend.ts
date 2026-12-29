@@ -13,6 +13,7 @@ import {
   type SleepBand,
   type WaterBand,
 } from "./looks.js";
+import { concernTypeSchema, faceConcernSchema } from "./concerns.js";
 import {
   goalSchema,
   sexSchema,
@@ -242,6 +243,7 @@ export const faceScanRecordSchema = z.object({
   metricNotes: metricNotesSchema,
   source: z.string().nullable(),
   scoringMode: z.enum(["deterministic", "vision"]),
+  concerns: z.array(faceConcernSchema).default([]),
   scannedAt: z.string(),
   createdAt: z.string(),
 });
@@ -295,6 +297,13 @@ export const createProtocolItemSchema = z.object({
   drillId: drillIdSchema.optional(),
 });
 export type CreateProtocolItemInput = z.infer<typeof createProtocolItemSchema>;
+
+export const protocolFromConcernSchema = z.object({
+  scanId: z.string().min(1),
+  concernType: concernTypeSchema,
+  track: z.enum(["natural", "chemical", "habits"]),
+});
+export type ProtocolFromConcernInput = z.infer<typeof protocolFromConcernSchema>;
 
 export const toggleProtocolSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

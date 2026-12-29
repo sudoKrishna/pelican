@@ -22,6 +22,7 @@ import {
   apiFocusAreaSchema,
   apiSkinConcernSchema,
   drillIdSchema,
+  normalizeConcerns,
   protocolPillarSchema,
   timeOfDaySchema,
 } from "@pelican/shared";
@@ -240,6 +241,7 @@ function serializeScan(row: {
   metricNotes: unknown;
   source: string | null;
   scoringMode: string;
+  concerns?: unknown;
   scannedAt: Date;
   createdAt: Date;
 }): FaceScanRecord {
@@ -267,6 +269,7 @@ function serializeScan(row: {
     metricNotes: (row.metricNotes ?? {}) as FaceScanRecord["metricNotes"],
     source: row.source,
     scoringMode: row.scoringMode === "vision" ? "vision" : "deterministic",
+    concerns: normalizeConcerns(row.concerns),
     scannedAt: row.scannedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
   };
@@ -458,6 +461,7 @@ export async function createScan(
       metricNotes: scan.metricNotes as Prisma.InputJsonValue,
       source: scan.source,
       scoringMode: scan.scoringMode,
+      concerns: (scan.concerns ?? []) as Prisma.InputJsonValue,
       scannedAt: new Date(scan.scannedAt),
     },
   });

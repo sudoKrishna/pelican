@@ -7,6 +7,7 @@ import {
   type OnboardingAnswers,
 } from "@pelican/shared";
 import { FaceScanCapture } from "../components/FaceScanCapture";
+import { ConcernMapScreen } from "./ConcernMapScreen";
 import { LockRow } from "../components/LockRow";
 import { useEntitlement } from "../entitlement";
 import { ScoreBars } from "../components/ScoreBars";
@@ -32,6 +33,7 @@ export function ScanTab({
   const entitlement = useEntitlement();
   const [capturing, setCapturing] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [concernsOpen, setConcernsOpen] = useState(false);
   const latest = scans[scans.length - 1] ?? answers.faceScan;
   const first = scans[0] ?? latest ?? null;
 
@@ -72,6 +74,10 @@ export function ScanTab({
         }}
       />
     );
+  }
+
+  if (concernsOpen && latest) {
+    return <ConcernMapScreen scan={latest} onClose={() => setConcernsOpen(false)} />;
   }
 
   if (!latest) {
@@ -129,6 +135,10 @@ export function ScanTab({
         {FACE_SHAPE_LABELS[latest.faceShape]} face · {latest.bottleneckTitle}
       </Text>
       <ScoreBars scan={latest} />
+
+      <Pressable style={styles.cta} onPress={() => setConcernsOpen(true)}>
+        <Text style={styles.ctaLabel}>Open concern map</Text>
+      </Pressable>
 
       <TrendChart scans={scans.length > 0 ? scans : [latest]} />
 

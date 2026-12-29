@@ -3,6 +3,7 @@ import {
   generateFaceScan,
   metricKeySchema,
   metricNotesFor,
+  normalizeConcerns,
   toLooksProfile,
   type CreateScanInput,
   type FaceScanRecord,
@@ -55,6 +56,7 @@ const visionScanSchema = z.object({
   eyesNote: z.string().optional(),
   hairNote: z.string().optional(),
   harmonyNote: z.string().optional(),
+  concerns: z.array(z.unknown()).optional(),
 });
 
 function asRecord(
@@ -152,6 +154,7 @@ export function scoreFaceScan(input: {
     metricNotes: metricNotesFor(scores),
     source: generated.source,
     scoringMode: "deterministic",
+    concerns: [],
     scannedAt: generated.scannedAt,
   };
 }
@@ -228,6 +231,7 @@ function applyVisionScores(
     },
     metricNotes: notes,
     scoringMode: "vision",
+    concerns: normalizeConcerns(parsed.concerns),
   };
 }
 
@@ -246,7 +250,7 @@ async function deepseekVisionScore(input: {
   const raw = await deepseekJson({
     timeoutMs: 30_000,
     temperature: 0.2,
-    maxTokens: 1400,
+    maxTokens: 2200,
     messages: [
       {
         role: "system",
@@ -257,6 +261,13 @@ async function deepseekVisionScore(input: {
           '{"overall":7.2,"potential":8.3,"jawline":6.8,"skin":7.1,"symmetry":7.4,"eyes":6.9,"hair":7.0,"harmony":7.2,"faceShape":"oval","bottleneckKey":"jawline","bottleneckTitle":"Reduce morning puffiness","bottleneckAdvice":"Hit 3.0L water and keep sodium modest.","notes":{"jawline":{"note":"...","guidance":"..."},"skin":{"note":"...","guidance":"..."},"symmetry":{"note":"...","guidance":"..."},"eyes":{"note":"...","guidance":"..."},"hair":{"note":"...","guidance":"..."},"harmony":{"note":"...","guidance":"..."}}}',
           "faceShape must be one of oval, square, round, heart, oblong, diamond.",
           "bottleneckKey must be one of jawline, skin, symmetry, eyes, hair, harmony.",
+          "Also include concerns: an array of visible skin, face, and hair findings only.",
+          "Each concern: {type, severity, confidence, region, bbox, note}.",
+          "type must be one of acne, dark_spots, acne_scars, dark_circles, under_eye_puffiness, oily_skin, dry_skin, redness, uneven_tone, blackheads, thin_eyebrows, uneven_eyebrows, hairline_thinning, dry_frizzy_hair, dandruff_signs.",
+          "severity is mild, moderate, or severe. confidence is 0 to 1.",
+          "region must be one of forehead, left_cheek, right_cheek, nose, chin, jaw, under_eye_left, under_eye_right, brows, hairline, scalp.",
+          "bbox is optional normalized {x,y,w,h} on the front photo, values 0 to 1.",
+          "Only report what is visible. If a concern cannot be judged from the photo, omit it. Never diagnose medical conditions. If nothing is clearly visible, return concerns: [].",
         ].join(" "),
       },
       {

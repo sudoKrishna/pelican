@@ -111,6 +111,8 @@ Then open the project in Expo Go. Create Account calls `POST /api/v1/auth/sessio
 
 The mobile flow is onboarding, a 3-day trial paywall, then the 4-tab scoreboard (`Today`, `Scan`, `Protocol`, `Coach`). Today includes Snap a meal and Your plan today.
 
+After a face scan, Scan and the scan result open a Concern Map. DeepSeek reports only visible concerns. Remedy text comes from the curated library in `packages/shared`, with a cosmetic-guidance disclaimer. The face view is a 2.5D SVG head with perspective rotateX/rotateY on drag and pinch to zoom. Expo GL is listed for Expo Go on SDK 58, but `three` plus `@react-three/fiber/native` could not be verified on a device in this environment and has known Expo Go rendering failures, so the map does not use that 3D stack.
+
 ## AI
 
 DeepSeek is the primary provider (`https://api.deepseek.com`, Chat Completions, `deepseek-flash`). Face scans, Looks Coach, snap-a-meal, and meal plans fall back to OpenAI/xAI when those keys exist, then to deterministic logic. The API never logs keys or photos.

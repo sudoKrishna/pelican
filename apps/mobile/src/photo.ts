@@ -21,3 +21,52 @@ export async function compressPhoto(
     return null;
   }
 }
+
+function bytesToBase64(bytes: Uint8Array): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let output = "";
+  for (let index = 0; index < bytes.length; index += 3) {
+    const a = bytes[index] ?? 0;
+    const b = bytes[index + 1] ?? 0;
+    const c = bytes[index + 2] ?? 0;
+    const triple = (a << 16) | (b << 8) | c;
+    output += alphabet[(triple >> 18) & 63];
+    output += alphabet[(triple >> 12) & 63];
+    output += index + 1 < bytes.length ? alphabet[(triple >> 6) & 63] : "=";
+    output += index + 2 < bytes.length ? alphabet[triple & 63] : "=";
+  }
+  return output;
+}
+
+export async function photoPayload(
+  uri: string,
+): Promise<{ uri: string; base64: string } | null> {
+  const compressed = await compressPhoto(uri);
+  if (compressed?.base64) {
+    return compressed;
+  }
+  try {
+    const retry = await ImageManipulator.manipulateAsync(
+      uri,
+      [{ resize: { width: 512 } }],
+      {
+        compress: 0.55,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      },
+    );
+    if (retry.base64) {
+      return { uri: retry.uri, base64: retry.base64 };
+    }
+  } catch {
+    // Fall through to the original file bytes.
+  }
+  try {
+    const response = await fetch(uri);
+    const buffer = await response.arrayBuffer();
+    const base64 = bytesToBase64(new Uint8Array(buffer));
+    return base64 ? { uri, base64 } : null;
+  } catch {
+    return null;
+  }
+}

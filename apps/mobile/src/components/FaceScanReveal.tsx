@@ -16,10 +16,12 @@ export function FaceScanReveal({
   scan,
   continueLabel,
   onContinue,
+  onOpenConcerns,
 }: {
   scan: FaceScanResult;
   continueLabel: string;
   onContinue: () => void;
+  onOpenConcerns?: () => void;
 }) {
   const reduceMotion = useReduceMotion();
   const appear = useAnimatedValue(0);
@@ -99,6 +101,17 @@ export function FaceScanReveal({
           />
         ))}
       </View>
+      {onOpenConcerns ? (
+        <Pressable
+          style={styles.secondary}
+          onPress={() => {
+            void hapticLight();
+            onOpenConcerns();
+          }}
+        >
+          <Text style={styles.secondaryLabel}>See concern map</Text>
+        </Pressable>
+      ) : null}
       <Pressable
         style={styles.cta}
         onPress={() => {
@@ -246,4 +259,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   ctaLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "500" },
+  secondary: {
+    height: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: editorial.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryLabel: { color: editorial.ink, fontSize: 15, fontWeight: "500" },
 });

@@ -27,33 +27,33 @@ const mealVisionSchema = z.object({
   items: z.array(
     z.object({
       name: z.string().min(1),
-      portion: z.string().min(1),
-      calories: z.number(),
-      proteinGrams: z.number().optional(),
-      protein: z.number().optional(),
-      carbGrams: z.number().optional(),
-      carbs: z.number().optional(),
-      fatGrams: z.number().optional(),
-      fat: z.number().optional(),
+      portion: z.union([z.string(), z.number()]).optional(),
+      calories: z.coerce.number(),
+      proteinGrams: z.coerce.number().optional(),
+      protein: z.coerce.number().optional(),
+      carbGrams: z.coerce.number().optional(),
+      carbs: z.coerce.number().optional(),
+      fatGrams: z.coerce.number().optional(),
+      fat: z.coerce.number().optional(),
     }),
   ),
   totals: z
     .object({
-      calories: z.number().optional(),
-      proteinGrams: z.number().optional(),
-      protein: z.number().optional(),
-      carbGrams: z.number().optional(),
-      carbs: z.number().optional(),
-      fatGrams: z.number().optional(),
-      fat: z.number().optional(),
-      sodiumMg: z.number().optional(),
+      calories: z.coerce.number().optional(),
+      proteinGrams: z.coerce.number().optional(),
+      protein: z.coerce.number().optional(),
+      carbGrams: z.coerce.number().optional(),
+      carbs: z.coerce.number().optional(),
+      fatGrams: z.coerce.number().optional(),
+      fat: z.coerce.number().optional(),
+      sodiumMg: z.coerce.number().optional(),
     })
     .optional(),
-  calories: z.number().optional(),
-  proteinGrams: z.number().optional(),
-  carbGrams: z.number().optional(),
-  fatGrams: z.number().optional(),
-  sodiumMg: z.number().optional(),
+  calories: z.coerce.number().optional(),
+  proteinGrams: z.coerce.number().optional(),
+  carbGrams: z.coerce.number().optional(),
+  fatGrams: z.coerce.number().optional(),
+  sodiumMg: z.coerce.number().optional(),
   bloatRisk: z.string().optional(),
   summary: z.string().optional(),
   suggestions: z.array(suggestionInputSchema).optional(),
@@ -187,7 +187,10 @@ function normalizeAnalysis(
     .map((item) => {
       const parsed = mealItemSchema.safeParse({
         name: item.name.trim(),
-        portion: item.portion.trim() || "1 serving",
+        portion:
+          typeof item.portion === "number"
+            ? String(item.portion)
+            : item.portion?.trim() || "1 serving",
         calories: clampNonNeg(item.calories),
         proteinGrams: clampNonNeg(item.proteinGrams ?? item.protein ?? 0),
         carbGrams: clampNonNeg(item.carbGrams ?? item.carbs ?? 0),
@@ -269,12 +272,26 @@ export async function analyzeMealPhoto(input: {
   });
 
   if (!deepseekApiKey()) {
+    if (input.payload.photoBase64 || input.payload.photoUrl) {
+      return {
+        ...fallback,
+        summary:
+          "Photo analysis is unavailable right now. The numbers below are a general estimate, not a reading of this plate.",
+      };
+    }
     return fallback;
   }
 
   const image =
     (input.payload.photoBase64 ? toImageDataUrl(input.payload.photoBase64) : null) ??
     (input.payload.photoUrl ? toImageDataUrl(input.payload.photoUrl) : null);
+
+  if ((input.payload.photoBase64 || input.payload.photoUrl) && !image && !input.payload.description) {
+    return {
+      ...fallback,
+      summary: "The meal photo could not be read. Try another photo or log the meal manually.",
+    };
+  }
 
   if (!image && !input.payload.description) {
     return fallback;
@@ -293,7 +310,7 @@ export async function analyzeMealPhoto(input: {
     "You are Pelican's meal analyst. Identify every food item on the plate.",
     "Reply with JSON only, using this shape:",
     '{"items":[{"name":"dal","portion":"1 katori","calories":180,"proteinGrams":9,"carbGrams":22,"fatGrams":5}],"totals":{"calories":620,"proteinGrams":28,"carbGrams":70,"fatGrams":18,"sodiumMg":740},"sodiumMg":740,"bloatRisk":"moderate","summary":"You\'re eating dal, rice and paneer, about 620 kcal and 28 g protein","suggestions":[{"text":"Add paneer or tofu","iconKey":"paneer-tofu"},{"text":"Add a glass of milk","iconKey":"milk"}]}',
-    "iconKey must be one of green-veg, milk, paneer-tofu, banana, curd, dal-rice, eggs, water, or null when nothing fits.",
+    "iconKey must be one of green-veg-bowl, milk-bottle, paneer-tofu, banana, curd-bowl, dal-rice-bowl, eggs, water-glass, oats, roti, chicken, peanut-butter, nuts, sprouts, shake, salad, fruit-bowl, poha, rajma-rice, omelette, or null when nothing fits.",
     "Use constructive, non-shaming language. Estimate portions honestly.",
     dietRules(input.payload.diet),
     `User goal: ${input.user.goal ?? "unspecified"}. Daily calories ${input.user.dailyCalories ?? "unknown"}, protein ${input.user.proteinGrams ?? "unknown"}g.`,
@@ -328,13 +345,20 @@ export async function analyzeMealPhoto(input: {
   });
 
   const parsed = mealVisionSchema.safeParse(raw);
-  if (!parsed.success) {
-    return fallback;
+  const analyzed = parsed.success
+    ? normalizeAnalysis(parsed.data, input.payload.description ?? "Meal", input.payload.diet)
+    : null;
+  if (analyzed) {
+    return analyzed;
   }
-  return (
-    normalizeAnalysis(parsed.data, input.payload.description ?? "Meal", input.payload.diet) ??
-    fallback
-  );
+  if (image) {
+    return {
+      ...fallback,
+      summary:
+        "The photo could not be read clearly. The numbers below are a general estimate, not a reading of this plate.",
+    };
+  }
+  return fallback;
 }
 
 export function scaleMealAnalysis(

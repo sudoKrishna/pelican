@@ -10,6 +10,7 @@ import {
   createMealSchema,
   createProtocolItemSchema,
   createScanSchema,
+  protocolFromConcernSchema,
   logHydrationSchema,
   normalizeProtocolPillar,
   onboardingProfileSchema,
@@ -18,7 +19,9 @@ import {
   toggleProtocolSchema,
 } from "@pelican/shared";
 import {
+  addProtocolFromConcern,
   addProtocolItem,
+  getScanConcerns,
   analyzeUserMeal,
   completeDrill,
   createOrLoadSession,
@@ -178,6 +181,14 @@ v1.get("/scans/:id", async (c) => {
   return c.json(scan);
 });
 
+v1.get("/scans/:id/concerns", async (c) => {
+  const payload = await getScanConcerns(c.get("user"), c.req.param("id"));
+  if (!payload) {
+    return c.json({ error: "Scan not found" }, 404);
+  }
+  return c.json(payload);
+});
+
 v1.get("/protocol", async (c) => {
   const pillarRaw = c.req.query("pillar");
   const timeRaw = c.req.query("timeOfDay");
@@ -196,6 +207,18 @@ v1.get("/protocol", async (c) => {
       timeOfDay: timeOfDay?.success ? timeOfDay.data : undefined,
     }),
   );
+});
+
+v1.post("/protocol/from-concern", async (c) => {
+  const parsed = protocolFromConcernSchema.safeParse(await readBody(c));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  const created = await addProtocolFromConcern(c.get("user"), parsed.data);
+  if (!created) {
+    return c.json({ error: "Concern not found on that scan" }, 404);
+  }
+  return c.json(created, 201);
 });
 
 v1.post("/protocol", async (c) => {

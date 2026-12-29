@@ -169,6 +169,9 @@ export function scanRecordToResult(
         : "guided",
     frontUri: local?.frontUri ?? record.frontPhotoUrl,
     sideUri: local?.sideUri ?? record.sidePhotoUrl,
+    id: record.id,
+    concerns: record.concerns ?? [],
+    scoringMode: record.scoringMode,
   };
 }
 
@@ -374,6 +377,19 @@ export async function createCheckoutRemote(plan: PlanId): Promise<
       message: "Checkout is unavailable right now. Check your connection and try again.",
     };
   }
+}
+
+export async function addConcernToProtocolRemote(input: {
+  scanId: string;
+  concernType: string;
+  track: "natural" | "chemical" | "habits";
+}): Promise<boolean> {
+  const result = await authed(
+    "/api/v1/protocol/from-concern",
+    { method: "POST", body: JSON.stringify(input) },
+    (value) => value,
+  );
+  return result.ok;
 }
 
 export async function createPortalRemote(): Promise<string | null> {
