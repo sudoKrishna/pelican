@@ -2,7 +2,15 @@ import { prisma } from "@pelican/db";
 
 let cachedMode: "prisma" | "memory" | null = null;
 
+function databaseConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL);
+}
+
 export async function pingDatabase(): Promise<boolean> {
+  if (!databaseConfigured()) {
+    return false;
+  }
+
   try {
     await prisma.$queryRaw`SELECT 1`;
     return true;
@@ -12,7 +20,7 @@ export async function pingDatabase(): Promise<boolean> {
 }
 
 export async function storeMode(): Promise<"prisma" | "memory"> {
-  if (process.env.PELICAN_STORE === "memory") {
+  if (process.env.PELICAN_STORE === "memory" || !databaseConfigured()) {
     return "memory";
   }
   if (cachedMode) {

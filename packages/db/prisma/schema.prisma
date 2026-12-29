@@ -130,6 +130,38 @@ model UserProfile {
   debloatLogs              DailyDebloatLog[]
   meals                    MealLog[]
   coachMessages            CoachMessage[]
+  mealPlans                MealPlan[]
+  subscription             Subscription?
+}
+
+model MealPlan {
+  id          String      @id @default(cuid())
+  userId      String
+  user        UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime    @db.Date
+  goal        Goal
+  diet        String?
+  targets     Json
+  meals       Json
+  tips        Json
+  scoringMode String      @default("deterministic")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model Subscription {
+  id               String      @id @default(cuid())
+  userId           String      @unique
+  user             UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan             String
+  status           String
+  trialEndsAt      DateTime?
+  currentPeriodEnd DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 }
 
 model FaceScan {

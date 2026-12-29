@@ -7,6 +7,8 @@ import {
   type OnboardingAnswers,
 } from "@pelican/shared";
 import { FaceScanCapture } from "../components/FaceScanCapture";
+import { LockRow } from "../components/LockRow";
+import { useEntitlement } from "../entitlement";
 import { ScoreBars } from "../components/ScoreBars";
 import { ShareScorecard } from "../components/ShareScorecard";
 import { TrendChart } from "../components/TrendChart";
@@ -20,11 +22,14 @@ export function ScanTab({
   answers,
   scans,
   onScan,
+  onOpenPaywall,
 }: {
   answers: OnboardingAnswers;
   scans: FaceScanResult[];
   onScan: (scan: FaceScanResult) => void;
+  onOpenPaywall?: () => void;
 }) {
+  const entitlement = useEntitlement();
   const [capturing, setCapturing] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const latest = scans[scans.length - 1] ?? answers.faceScan;
@@ -96,6 +101,12 @@ export function ScanTab({
         <Text style={styles.cardCopy}>
           Align in the frame, upload photos, or run a guided scan in Expo Go.
         </Text>
+        {!entitlement.can("faceScan") ? (
+          <LockRow
+            label="Face scans need a plan"
+            onPress={() => onOpenPaywall?.()}
+          />
+        ) : (
         <Pressable
           style={styles.cta}
           onPress={() => {
@@ -105,6 +116,7 @@ export function ScanTab({
         >
           <Text style={styles.ctaLabel}>Start rescan</Text>
         </Pressable>
+        )}
       </View>
 
       <View style={styles.scoreHead}>

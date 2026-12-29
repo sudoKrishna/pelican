@@ -15,6 +15,8 @@ import {
   type OnboardingAnswers,
 } from "@pelican/shared";
 import { hapticLight, hapticSuccess } from "../haptics";
+import { submitFaceScan } from "../api";
+import { compressPhoto } from "../photo";
 import {
   clearScanDraft,
   readScanDraft,
@@ -91,6 +93,7 @@ export function FaceScanCapture({
   const [frontUri, setFrontUri] = useState<string | null>(null);
   const [sideUri, setSideUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const currentUri = angle === "front" ? frontUri : sideUri;
@@ -219,17 +222,39 @@ export function FaceScanCapture({
     }
   }
 
-  function finish(source: FaceScanResult["source"]) {
-    const scan = generateFaceScan(answers, {
+  async function finish(source: FaceScanResult["source"]) {
+    if (analyzing) {
+      return;
+    }
+    setAnalyzing(true);
+    setNote("Analyzing your scan…");
+    const local = generateFaceScan(answers, {
       frontUri,
       sideUri,
       source,
       previous: previous ?? answers.faceScan,
       scanIndex,
     });
-    void hapticSuccess();
-    void clearScanDraft();
-    onComplete(scan);
+    try {
+      const front = frontUri ? await compressPhoto(frontUri) : null;
+      const side = sideUri ? await compressPhoto(sideUri) : null;
+      const remote = await submitFaceScan({
+        frontPhotoBase64: front?.base64,
+        sidePhotoBase64: side?.base64,
+        source,
+        frontUri,
+        sideUri,
+      });
+      void hapticSuccess();
+      void clearScanDraft();
+      onComplete(remote ?? local);
+    } catch {
+      void hapticSuccess();
+      void clearScanDraft();
+      onComplete(local);
+    } finally {
+      setAnalyzing(false);
+    }
   }
 
   function advance() {
@@ -246,7 +271,7 @@ export function FaceScanCapture({
       void persistDraft(next);
       return;
     }
-    finish(frontUri || sideUri ? (frontUri && sideUri ? "library" : "guided") : "guided");
+    void finish(frontUri || sideUri ? (frontUri && sideUri ? "library" : "guided") : "guided");
   }
 
   return (
@@ -286,7 +311,7 @@ export function FaceScanCapture({
       </View>
 
       {note ? <Text style={styles.note}>{note}</Text> : null}
-      {busy ? <ActivityIndicator color={editorial.ink} /> : null}
+      {busy || analyzing ? <ActivityIndicator color={editorial.ink} /> : null}
 
       <View style={styles.actions}>
         <Pressable
@@ -324,7 +349,7 @@ export function FaceScanCapture({
       <Pressable
         onPress={() => {
           void hapticLight();
-          finish("guided");
+          void finish("guided");
         }}
       >
         <Text style={styles.skip}>Use guided scan without photos</Text>

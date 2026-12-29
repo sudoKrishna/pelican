@@ -71,6 +71,14 @@ import { hapticLight, hapticSelection } from "../haptics";
 import { languageShort, t, tf } from "../i18n";
 import { useAnimatedValue } from "../motion";
 import { readOnboardingState, writeOnboardingState } from "../storage";
+import {
+  accountEmail,
+  createApiSession,
+  saveOnboardingRemote,
+  submitFaceScan,
+} from "../api";
+import { compressPhoto } from "../photo";
+import { PaywallScreen } from "./PaywallScreen";
 import { onboarding } from "../theme";
 import pelicanLogo from "../../assets/pelican-logo.jpg";
 import {
@@ -189,6 +197,9 @@ export function OnboardingFlow({
   const [plan, setPlan] = useState<CustomPlan | null>(initial.plan);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [pendingComplete, setPendingComplete] = useState<OnboardingState | null>(
+    null,
+  );
   const language = answers.language;
   const stepRef = useRef(step);
 
@@ -279,20 +290,52 @@ export function OnboardingFlow({
 
   async function finish(session: AuthSession) {
     const nextPlan = plan ?? generateCustomPlan(answers);
-    const faceScan = answers.faceScan ?? generateFaceScan(answers);
+    let faceScan = answers.faceScan ?? generateFaceScan(answers);
+    const email = accountEmail(session.email ?? "user");
+    try {
+      const apiSession = await createApiSession({
+        email,
+        displayName: session.email ?? "Pelican",
+      });
+      if (apiSession) {
+        await saveOnboardingRemote(answers, session.email ?? "Pelican");
+        const front = faceScan.frontUri ? await compressPhoto(faceScan.frontUri) : null;
+        const side = faceScan.sideUri ? await compressPhoto(faceScan.sideUri) : null;
+        const remoteScan = await submitFaceScan({
+          frontPhotoBase64: front?.base64,
+          sidePhotoBase64: side?.base64,
+          source: faceScan.source,
+          frontUri: faceScan.frontUri,
+          sideUri: faceScan.sideUri,
+        });
+        if (remoteScan) {
+          faceScan = remoteScan;
+        }
+      }
+    } catch {
+      // Offline onboarding still continues with local scores.
+    }
     const state: OnboardingState = {
       completed: true,
       step: ONBOARDING_STEP_COUNT,
       answers: { ...answers, faceScan },
       plan: nextPlan,
-      session,
+      session: { ...session, email },
     };
     try {
       await writeOnboardingState(state);
     } catch {
       // Completing onboarding should still open the dashboard.
     }
-    onComplete(state);
+    setPendingComplete(state);
+  }
+
+  if (pendingComplete) {
+    return (
+      <PaywallScreen
+        onDone={() => onComplete(pendingComplete)}
+      />
+    );
   }
 
   const showChrome = step >= 2 && step <= PLAN_STEP;
@@ -1530,6 +1573,9 @@ function PlanScreen({
         <View style={styles.planCard}>
           <Text style={styles.planCardTitle}>{t(language, "dailyRecommendation")}</Text>
           <Text style={styles.planCalories}>{plan.dailyCalories} cal</Text>
+          {plan.explanation ? (
+            <Text style={styles.benefit}>{plan.explanation}</Text>
+          ) : null}
           <View style={styles.macroRow}>
             <MacroChip label={t(language, "protein")} value={`${plan.proteinGrams}g`} />
             <MacroChip label={t(language, "carbs")} value={`${plan.carbGrams}g`} />

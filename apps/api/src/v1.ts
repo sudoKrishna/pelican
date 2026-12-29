@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import {
+  analyzeMealSchema,
   authSessionRequestSchema,
+  generateMealPlanSchema,
+  startTrialSchema,
+  swapMealPlanSchema,
   completeDrillSchema,
   createCoachMessageSchema,
   createMealSchema,
@@ -15,6 +19,7 @@ import {
 } from "@pelican/shared";
 import {
   addProtocolItem,
+  analyzeUserMeal,
   completeDrill,
   createOrLoadSession,
   createUserScan,
@@ -34,6 +39,19 @@ import {
   saveOnboarding,
   toggleProtocolItem,
 } from "./looks-service.js";
+import {
+  EntitlementError,
+  getBillingMe,
+  listBillingPlans,
+  requireFeature,
+  startTrial,
+} from "./billing-service.js";
+import {
+  generateUserMealPlan,
+  getTodayMealPlan,
+  swapUserMeal,
+} from "./meal-plan-service.js";
+import { listMeals, listScans } from "./looks-data.js";
 import type { StoredUser } from "./looks-data.js";
 
 type AppEnv = {
@@ -50,6 +68,9 @@ function errorStatus(error: unknown): number {
     if (typeof status === "number") {
       return status;
     }
+  }
+  if (error instanceof EntitlementError) {
+    return 402;
   }
   return 500;
 }
@@ -119,6 +140,23 @@ v1.post("/scans", async (c) => {
   const parsed = createScanSchema.safeParse(await readBody(c));
   if (!parsed.success) {
     return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  if (c.get("user").onboardingCompletedAt) {
+    const scans = await listScans(c.get("user").id);
+    const month = new Date().toISOString().slice(0, 7);
+    const used = scans.filter((scan) => scan.createdAt.startsWith(month)).length;
+    await requireFeature(c.get("user"), "faceScan", {
+      used,
+      limitKey: "faceScansPerMonth",
+    });
+  }
+  if (parsed.data.sidePhotoBase64 || parsed.data.sidePhotoUrl) {
+    try {
+      await requireFeature(c.get("user"), "sideProfile");
+    } catch {
+      parsed.data.sidePhotoBase64 = undefined;
+      parsed.data.sidePhotoUrl = undefined;
+    }
   }
   return c.json(await createUserScan(c.get("user"), parsed.data), 201);
 });
@@ -195,6 +233,19 @@ v1.get("/meals", async (c) => {
   return c.json({ meals: await getMeals(c.get("user"), c.req.query("date") ?? undefined) });
 });
 
+v1.post("/meals/analyze", async (c) => {
+  const parsed = analyzeMealSchema.safeParse(await readBody(c));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  const meals = await listMeals(c.get("user").id, new Date().toISOString().slice(0, 10));
+  await requireFeature(c.get("user"), "snapMeal", {
+    used: meals.length,
+    limitKey: "snapMealsPerDay",
+  });
+  return c.json(await analyzeUserMeal(c.get("user"), parsed.data));
+});
+
 v1.post("/meals", async (c) => {
   const parsed = createMealSchema.safeParse(await readBody(c));
   if (!parsed.success) {
@@ -212,13 +263,59 @@ v1.post("/coach/messages", async (c) => {
   if (!parsed.success) {
     return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
   }
+  await requireFeature(c.get("user"), "coach");
   return c.json(await postCoachMessage(c.get("user"), parsed.data.content), 201);
+});
+
+v1.get("/billing/plans", async (c) => {
+  return c.json(listBillingPlans());
+});
+
+v1.get("/billing/me", async (c) => {
+  return c.json(await getBillingMe(c.get("user")));
+});
+
+v1.post("/billing/start-trial", async (c) => {
+  const parsed = startTrialSchema.safeParse(await readBody(c));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  return c.json(await startTrial(c.get("user"), parsed.data.plan));
+});
+
+v1.post("/meal-plan/generate", async (c) => {
+  const parsed = generateMealPlanSchema.safeParse(await readBody(c));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  await requireFeature(c.get("user"), "mealPlan");
+  if (parsed.data.goal && parsed.data.goal !== c.get("user").goal) {
+    await requireFeature(c.get("user"), "goalSwitch");
+  }
+  return c.json(await generateUserMealPlan(c.get("user"), parsed.data));
+});
+
+v1.get("/meal-plan/today", async (c) => {
+  await requireFeature(c.get("user"), "mealPlan");
+  return c.json(await getTodayMealPlan(c.get("user"), c.req.query("date") ?? undefined));
+});
+
+v1.post("/meal-plan/swap", async (c) => {
+  const parsed = swapMealPlanSchema.safeParse(await readBody(c));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  await requireFeature(c.get("user"), "mealPlanSwap");
+  return c.json(await swapUserMeal(c.get("user"), parsed.data));
 });
 
 v1.onError((error, c) => {
   const status = errorStatus(error);
   if (status === 401) {
     return c.json({ error: "Unauthorized" }, 401);
+  }
+  if (status === 402) {
+    return c.json({ error: "Upgrade required" }, 402);
   }
   return c.json({ error: "Request failed" }, 500);
 });

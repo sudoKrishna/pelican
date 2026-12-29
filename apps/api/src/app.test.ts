@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { resetLooksMemory } from "./looks-data.js";
+import { resetBillingMemory } from "./billing-store.js";
 import { app } from "./app.js";
 
 process.env.PELICAN_STORE = "memory";
+delete process.env.DEEPSEEK_API_KEY;
+delete process.env.OPENAI_API_KEY;
+delete process.env.XAI_API_KEY;
 
 type Json = Record<string, unknown>;
 
@@ -30,6 +34,14 @@ async function signIn(email = "glow@pelican.test") {
     body: JSON.stringify({ email, displayName: "Glow" }),
   });
   return body as { userId: string; token: string };
+}
+
+async function startPro(token: string) {
+  await request("/api/v1/billing/start-trial", {
+    method: "POST",
+    token,
+    body: JSON.stringify({ plan: "pro" }),
+  });
 }
 
 const onboarding = {
@@ -80,6 +92,7 @@ describe("legacy routes", () => {
 describe("looksmaxxing api", () => {
   beforeEach(() => {
     resetLooksMemory();
+    resetBillingMemory();
   });
 
   it("creates a session and rejects anonymous profile reads", async () => {
@@ -129,6 +142,7 @@ describe("looksmaxxing api", () => {
       token: session.token,
       body: JSON.stringify(onboarding),
     });
+    await startPro(session.token);
 
     const first = await request("/api/v1/scans", {
       method: "POST",
@@ -253,6 +267,7 @@ describe("looksmaxxing api", () => {
       userId: session.userId,
       body: JSON.stringify(onboarding),
     });
+    await startPro(session.token);
     await request("/api/v1/scans", {
       method: "POST",
       userId: session.userId,

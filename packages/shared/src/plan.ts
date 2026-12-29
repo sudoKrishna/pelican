@@ -129,6 +129,7 @@ export const customPlanSchema = z.object({
   diet: dietSchema,
   paceKgPerWeek: z.number().positive(),
   monthsToGoal: z.number().nonnegative(),
+  explanation: z.string().optional(),
 });
 export type CustomPlan = z.infer<typeof customPlanSchema>;
 
@@ -136,6 +137,8 @@ export const authSessionSchema = z.object({
   method: z.enum(["google", "email"]),
   email: z.string().nullable(),
   signedInAt: z.string(),
+  userId: z.string().min(1).optional(),
+  token: z.string().min(1).optional(),
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
@@ -188,19 +191,6 @@ const ACTIVITY: Record<WorkoutBand, number> = {
   "3-5": 1.55,
   "6+": 1.725,
 };
-
-const MACRO_SPLIT: Record<Diet, { protein: number; carbs: number; fat: number }> =
-  {
-    balanced: { protein: 0.3, carbs: 0.4, fat: 0.3 },
-    "whole-food": { protein: 0.28, carbs: 0.42, fat: 0.3 },
-    mediterranean: { protein: 0.25, carbs: 0.45, fat: 0.3 },
-    flexitarian: { protein: 0.27, carbs: 0.45, fat: 0.28 },
-    pescatarian: { protein: 0.3, carbs: 0.4, fat: 0.3 },
-    vegetarian: { protein: 0.25, carbs: 0.5, fat: 0.25 },
-    vegan: { protein: 0.22, carbs: 0.53, fat: 0.25 },
-    "low-carb": { protein: 0.35, carbs: 0.2, fat: 0.45 },
-    keto: { protein: 0.25, carbs: 0.05, fat: 0.7 },
-  };
 
 export function kgToLbs(kg: number): number {
   return kg * 2.2046226218;
@@ -268,18 +258,115 @@ export function dailyCaloriesForPace(input: {
   paceKgPerWeek: number;
   sex: Sex | null;
 }): number {
-  const weeklyKcal = input.paceKgPerWeek * 7700;
-  const dailyDelta = weeklyKcal / 7;
   if (input.goal === "lose") {
-    return Math.max(
-      calorieFloor(input.sex),
-      Math.round(input.tdee - dailyDelta),
-    );
+    const paceDeficit = (Math.max(0.1, input.paceKgPerWeek) * 7700) / 7;
+    const cappedDeficit = Math.min(paceDeficit, input.tdee * 0.25);
+    return Math.max(calorieFloor(input.sex), Math.round(input.tdee - cappedDeficit));
   }
   if (input.goal === "gain") {
-    return Math.round(input.tdee + dailyDelta);
+    const surplus = Math.min(500, Math.max(250, Math.round(input.paceKgPerWeek * 1000)));
+    return Math.round(input.tdee + surplus);
   }
   return Math.round(input.tdee);
+}
+
+export type NutritionTargets = {
+  bmr: number;
+  tdee: number;
+  dailyCalories: number;
+  proteinGrams: number;
+  carbGrams: number;
+  fatGrams: number;
+  proteinPerKg: number;
+  fatPerKg: number;
+  paceKgPerWeek: number;
+  goal: Goal;
+  explanation: string;
+};
+
+function formatKcal(value: number): string {
+  return Math.round(value).toLocaleString("en-US");
+}
+
+export function proteinPerKgForGoal(goal: Goal): number {
+  if (goal === "lose") return 2.2;
+  if (goal === "gain") return 2.0;
+  return 1.6;
+}
+
+export function nutritionExplanation(input: {
+  tdee: number;
+  dailyCalories: number;
+  goal: Goal;
+  paceKgPerWeek: number;
+}): string {
+  const burn = formatKcal(input.tdee);
+  const eat = formatKcal(input.dailyCalories);
+  if (input.goal === "lose") {
+    return `You burn about ${burn}. You're eating ${eat} to lose ${formatKg(input.paceKgPerWeek)} kg a week.`;
+  }
+  if (input.goal === "gain") {
+    return `You burn about ${burn}. You're eating ${eat} to gain ${formatKg(input.paceKgPerWeek)} kg a week.`;
+  }
+  return `You burn about ${burn}. You're eating ${eat} to hold your weight.`;
+}
+
+export function computeNutritionTargets(input: {
+  sex: Sex | null;
+  birthDate?: string | null;
+  age?: number | null;
+  heightCm: number;
+  weightKg: number;
+  workouts: WorkoutBand | null;
+  goal: Goal | null;
+  paceKgPerWeek?: number | null;
+  now?: Date;
+}): NutritionTargets {
+  const sex = input.sex ?? "female";
+  const workouts = input.workouts ?? "3-5";
+  const goal = input.goal ?? "lose";
+  const age =
+    input.age ??
+    (input.birthDate ? ageFromBirthDate(input.birthDate, input.now) : 29);
+  const bmr = mifflinStJeorBmr({
+    sex,
+    weightKg: input.weightKg,
+    heightCm: input.heightCm,
+    age,
+  });
+  const tdee = estimateTdee(bmr, workouts);
+  const paceKgPerWeek =
+    goal === "maintain" ? 0.25 : Math.max(0.1, input.paceKgPerWeek ?? 0.5);
+  const dailyCalories = dailyCaloriesForPace({
+    tdee,
+    goal,
+    paceKgPerWeek,
+    sex,
+  });
+  const proteinPerKg = proteinPerKgForGoal(goal);
+  const fatPerKg = 0.8;
+  const proteinGrams = Math.max(1, Math.round(input.weightKg * proteinPerKg));
+  const fatGrams = Math.max(1, Math.round(input.weightKg * fatPerKg));
+  const remaining = dailyCalories - proteinGrams * 4 - fatGrams * 9;
+  const carbGrams = Math.max(0, Math.round(remaining / 4));
+  return {
+    bmr,
+    tdee,
+    dailyCalories,
+    proteinGrams,
+    carbGrams,
+    fatGrams,
+    proteinPerKg,
+    fatPerKg,
+    paceKgPerWeek,
+    goal,
+    explanation: nutritionExplanation({
+      tdee,
+      dailyCalories,
+      goal,
+      paceKgPerWeek,
+    }),
+  };
 }
 
 export function monthsToReachGoal(input: {
@@ -404,16 +491,20 @@ export function generateCustomPlan(
   const weightDeltaKg = Math.round((desired - answers.weightKg) * 10) / 10;
   const paceKgPerWeek =
     goal === "maintain" ? 0.25 : Math.max(0.1, answers.paceKgPerWeek);
-  const dailyCalories = dailyCaloriesForPace({
-    tdee,
+  const targets = computeNutritionTargets({
+    sex,
+    age,
+    heightCm: answers.heightCm,
+    weightKg: answers.weightKg,
+    workouts,
     goal,
     paceKgPerWeek,
-    sex,
+    now,
   });
-  const split = MACRO_SPLIT[diet];
-  const proteinGrams = Math.max(1, Math.round((dailyCalories * split.protein) / 4));
-  const carbGrams = Math.max(0, Math.round((dailyCalories * split.carbs) / 4));
-  const fatGrams = Math.max(1, Math.round((dailyCalories * split.fat) / 9));
+  const dailyCalories = targets.dailyCalories;
+  const proteinGrams = targets.proteinGrams;
+  const carbGrams = targets.carbGrams;
+  const fatGrams = targets.fatGrams;
   const months = monthsToReachGoal({
     currentKg: answers.weightKg,
     desiredKg: desired,
@@ -452,6 +543,7 @@ export function generateCustomPlan(
     diet,
     paceKgPerWeek,
     monthsToGoal: months,
+    explanation: targets.explanation,
   };
 }
 

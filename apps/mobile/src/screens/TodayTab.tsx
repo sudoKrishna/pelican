@@ -1,4 +1,7 @@
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FoodThumb } from "../components/FoodThumb";
+import { LockRow } from "../components/LockRow";
+import { useEntitlement } from "../entitlement";
 import {
   formatScore,
   waterTargetMl,
@@ -31,6 +34,8 @@ export function TodayTab({
   onAddWater,
   onLogMeal,
   onOpenScan,
+  onOpenPlan,
+  onOpenPaywall,
   onStartDrill,
 }: {
   answers: OnboardingAnswers;
@@ -41,8 +46,11 @@ export function TodayTab({
   onAddWater: () => void;
   onLogMeal: () => void;
   onOpenScan: () => void;
+  onOpenPlan: () => void;
+  onOpenPaywall: () => void;
   onStartDrill: (id: DrillId) => void;
 }) {
+  const entitlement = useEntitlement();
   const checklist = buildDailyChecklist(answers);
   const done = checklist.filter((item) => daily.checklist[item.id]).length;
   const percent = checklist.length === 0 ? 0 : Math.round((done / checklist.length) * 100);
@@ -97,6 +105,21 @@ export function TodayTab({
           );
         })}
       </View>
+
+      <Pressable style={styles.planCard} onPress={onOpenPlan}>
+        <View style={styles.planIcons}>
+          <FoodThumb iconKey="dal-rice-bowl" size={48} />
+          <FoodThumb iconKey="green-veg-bowl" size={48} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.kicker}>Your plan today</Text>
+          <Text style={styles.planTitle}>{plan.explanation ?? plan.headline}</Text>
+        </View>
+      </Pressable>
+
+      {!entitlement.can("mealPlan") ? (
+        <LockRow label="Meal plan is locked" onPress={onOpenPaywall} />
+      ) : null}
 
       <Pressable style={styles.hero} onPress={onOpenScan}>
         <Text style={styles.kicker}>Pelican score</Text>
@@ -192,15 +215,42 @@ export function TodayTab({
           target={plan.proteinGrams}
           unit="g"
         />
-        <Meter label="Water" value={daily.waterMl} target={waterTarget} unit="ml" />
+        <View style={styles.waterRow}>
+          <FoodThumb iconKey="water-glass" size={48} />
+          <View style={{ flex: 1 }}>
+            <Meter label="Water" value={daily.waterMl} target={waterTarget} unit="ml" />
+          </View>
+        </View>
+        {daily.meals.length === 0 ? (
+          <View style={styles.emptyMeals}>
+            <FoodThumb iconKey="dal-rice-bowl" size={52} />
+            <FoodThumb iconKey="green-veg-bowl" size={52} />
+            <Text style={styles.emptyCopy}>No meals yet. Snap a plate to log it.</Text>
+          </View>
+        ) : (
+          daily.meals.map((meal) => (
+            <Text key={meal.id} style={styles.mealLine}>
+              {meal.label} · {meal.calories} kcal
+            </Text>
+          ))
+        )}
+        <View style={styles.proteinHint}>
+          <FoodThumb iconKey="paneer-tofu" size={44} />
+          <FoodThumb iconKey="eggs" size={44} />
+          <FoodThumb iconKey="curd-bowl" size={44} />
+          <Text style={styles.emptyCopy}>Protein add-ons: paneer, eggs, or curd.</Text>
+        </View>
         <View style={styles.quick}>
           <Pressable style={styles.quickBtn} onPress={onAddWater}>
             <Text style={styles.quickLabel}>+250ml Water</Text>
           </Pressable>
           <Pressable style={styles.quickBtnDark} onPress={onLogMeal}>
-            <Text style={styles.quickLabelDark}>+Meal / Debloat Log</Text>
+            <Text style={styles.quickLabelDark}>Snap a meal</Text>
           </Pressable>
         </View>
+        <Pressable onPress={onOpenPaywall}>
+          <Text style={styles.plansLink}>Plans</Text>
+        </Pressable>
       </View>
     </ScrollView>
   );
@@ -349,6 +399,22 @@ const styles = StyleSheet.create({
   checkCopy: { flex: 1 },
   checkTitle: { fontSize: 15, fontWeight: "500", color: editorial.ink },
   checkDetail: { marginTop: 2, fontSize: 12, lineHeight: 17, color: editorial.subtitle },
+  planCard: {
+    backgroundColor: editorial.surface,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: "row",
+    gap: 12,
+    alignItems: "center",
+  },
+  planIcons: { flexDirection: "row", gap: 6 },
+  planTitle: { fontSize: 14, lineHeight: 20, color: editorial.ink, fontWeight: "500" },
+  waterRow: { flexDirection: "row", gap: 10, alignItems: "center" },
+  emptyMeals: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  emptyCopy: { flex: 1, fontSize: 13, color: editorial.subtitle },
+  mealLine: { fontSize: 13, color: editorial.ink },
+  proteinHint: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  plansLink: { textAlign: "center", color: editorial.subtitle, fontSize: 13 },
   lean: {
     backgroundColor: editorial.surface,
     borderRadius: 18,

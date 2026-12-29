@@ -7,6 +7,7 @@ import {
   generateFaceScan,
   type OnboardingState,
 } from "@pelican/shared";
+import { EntitlementProvider } from "./src/entitlement";
 import { DashboardScreen } from "./src/screens/DashboardScreen";
 import { OnboardingFlow } from "./src/screens/OnboardingFlow";
 import {
@@ -50,6 +51,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <EntitlementProvider>
       <SafeAreaView style={styles.safe}>
         <StatusBar style="dark" />
         {!ready || !onboarding ? (
@@ -92,6 +94,7 @@ export default function App() {
           />
         )}
       </SafeAreaView>
+      </EntitlementProvider>
     </SafeAreaProvider>
   );
 }

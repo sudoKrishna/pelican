@@ -3,6 +3,8 @@ import { z } from "zod";
 export * from "./plan.js";
 export * from "./looks.js";
 export * from "./backend.js";
+export * from "./meal-plan.js";
+export * from "./billing.js";
 
 export const milestoneStatusSchema = z.enum(["OPEN", "DONE"]);
 export type MilestoneStatus = z.infer<typeof milestoneStatusSchema>;

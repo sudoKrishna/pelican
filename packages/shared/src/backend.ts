@@ -262,6 +262,8 @@ export type ScanTrend = z.infer<typeof scanTrendSchema>;
 export const createScanSchema = z.object({
   frontPhotoUrl: z.string().min(1).optional(),
   sidePhotoUrl: z.string().min(1).optional(),
+  frontPhotoBase64: z.string().min(1).optional(),
+  sidePhotoBase64: z.string().min(1).optional(),
   frontMeta: z.record(z.string(), z.unknown()).optional(),
   sideMeta: z.record(z.string(), z.unknown()).optional(),
   source: z.enum(["camera", "library", "guided"]).optional(),
@@ -372,15 +374,122 @@ export const mealLogSchema = z.object({
 });
 export type MealLogRecord = z.infer<typeof mealLogSchema>;
 
-export const createMealSchema = z.object({
+export const mealItemSchema = z.object({
   name: z.string().min(1),
-  calories: z.number().int().nonnegative(),
+  portion: z.string().min(1),
+  calories: z.number().nonnegative(),
   proteinGrams: z.number().nonnegative(),
   carbGrams: z.number().nonnegative(),
   fatGrams: z.number().nonnegative(),
-  sodiumMg: z.number().int().nonnegative(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
+export type MealItem = z.infer<typeof mealItemSchema>;
+
+export const foodIconKeySchema = z.enum([
+  "green-veg-bowl",
+  "milk-bottle",
+  "paneer-tofu",
+  "banana",
+  "curd-bowl",
+  "dal-rice-bowl",
+  "eggs",
+  "water-glass",
+  "oats",
+  "roti",
+  "chicken",
+  "peanut-butter",
+  "nuts",
+  "sprouts",
+  "shake",
+  "salad",
+  "fruit-bowl",
+  "poha",
+  "rajma-rice",
+  "omelette",
+]);
+export type FoodIconKey = z.infer<typeof foodIconKeySchema>;
+
+export const mealSuggestionSchema = z.object({
+  text: z.string().min(1),
+  iconKey: foodIconKeySchema.nullable(),
+});
+export type MealSuggestion = z.infer<typeof mealSuggestionSchema>;
+
+export const mealAnalysisSchema = z.object({
+  items: z.array(mealItemSchema),
+  totals: z.object({
+    calories: z.number().int().nonnegative(),
+    proteinGrams: z.number().nonnegative(),
+    carbGrams: z.number().nonnegative(),
+    fatGrams: z.number().nonnegative(),
+    sodiumMg: z.number().int().nonnegative(),
+  }),
+  sodiumMg: z.number().int().nonnegative(),
+  bloatRisk: bloatRiskSchema,
+  bloatScore: z.number().int().min(0).max(100),
+  bloatTip: z.string(),
+  summary: z.string().min(1),
+  suggestions: z.array(mealSuggestionSchema),
+  scoringMode: z.enum(["deterministic", "vision"]),
+});
+export type MealAnalysis = z.infer<typeof mealAnalysisSchema>;
+
+export const analyzeMealSchema = z
+  .object({
+    photoBase64: z.string().min(1).optional(),
+    photoUrl: z.string().min(1).optional(),
+    description: z.string().min(1).optional(),
+    diet: z
+      .enum([
+        "balanced",
+        "whole-food",
+        "mediterranean",
+        "flexitarian",
+        "pescatarian",
+        "vegetarian",
+        "vegan",
+        "low-carb",
+        "keto",
+      ])
+      .optional(),
+  })
+  .refine(
+    (value) => Boolean(value.photoBase64 || value.photoUrl || value.description),
+    { message: "Provide a meal photo or description" },
+  );
+export type AnalyzeMealInput = z.infer<typeof analyzeMealSchema>;
+
+export const createMealSchema = z
+  .object({
+    name: z.string().min(1).optional(),
+    description: z.string().min(1).optional(),
+    photoBase64: z.string().min(1).optional(),
+    photoUrl: z.string().min(1).optional(),
+    diet: analyzeMealSchema.shape.diet,
+    calories: z.number().int().nonnegative().optional(),
+    proteinGrams: z.number().nonnegative().optional(),
+    carbGrams: z.number().nonnegative().optional(),
+    fatGrams: z.number().nonnegative().optional(),
+    sodiumMg: z.number().int().nonnegative().optional(),
+    items: z.array(mealItemSchema).optional(),
+    summary: z.string().optional(),
+    portionMultiplier: z.number().positive().max(4).optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  })
+  .refine(
+    (value) =>
+      Boolean(
+        value.name ||
+          value.description ||
+          value.photoBase64 ||
+          value.photoUrl ||
+          (value.calories != null &&
+            value.proteinGrams != null &&
+            value.carbGrams != null &&
+            value.fatGrams != null &&
+            value.sodiumMg != null),
+      ),
+    { message: "Provide meal macros, a description, or a photo" },
+  );
 export type CreateMealInput = z.infer<typeof createMealSchema>;
 
 export const coachMessageSchema = z.object({
