@@ -2,6 +2,7 @@ import {
   bloatRiskSchema,
   computeMealBloatRisk,
   foodIconKeySchema,
+  matchIndianFood,
   mealAnalysisSchema,
   mealItemSchema,
   type AnalyzeMealInput,
@@ -13,7 +14,69 @@ import {
   type UserProfile,
 } from "@pelican/shared";
 import { z } from "zod";
-import { deepseekApiKey, deepseekJson, toImageDataUrl } from "./deepseek.js";
+import { deepseekApiKey, deepseekJson, toImageDataUrl, type ChatMessage } from "./deepseek.js";
+
+function mealVisionProvider(): "deepseek" | "openai" | "xai" {
+  const value = process.env.MEAL_VISION_PROVIDER?.trim().toLowerCase();
+  if (value === "openai" || value === "xai") {
+    return value;
+  }
+  return "deepseek";
+}
+
+async function mealVisionJson(input: {
+  provider: "deepseek" | "openai" | "xai";
+  messages: ChatMessage[];
+}): Promise<unknown> {
+  if (input.provider === "deepseek") {
+    return deepseekJson({
+      timeoutMs: 25_000,
+      temperature: 0.2,
+      maxTokens: 1800,
+      messages: input.messages,
+    });
+  }
+  const apiKey =
+    input.provider === "openai" ? process.env.OPENAI_API_KEY : process.env.XAI_API_KEY;
+  if (!apiKey) {
+    return deepseekJson({
+      timeoutMs: 25_000,
+      temperature: 0.2,
+      maxTokens: 1800,
+      messages: input.messages,
+    });
+  }
+  const endpoint =
+    input.provider === "openai"
+      ? "https://api.openai.com/v1/chat/completions"
+      : "https://api.x.ai/v1/chat/completions";
+  const model = input.provider === "openai" ? "gpt-4o-mini" : "grok-2-vision-latest";
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: input.messages,
+      }),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    return content ? JSON.parse(content) : null;
+  } catch {
+    return null;
+  }
+}
 
 const suggestionInputSchema = z.union([
   z.string().min(1),
@@ -35,6 +98,9 @@ const mealVisionSchema = z.object({
       carbs: z.coerce.number().optional(),
       fatGrams: z.coerce.number().optional(),
       fat: z.coerce.number().optional(),
+      candidates: z
+        .array(z.object({ name: z.string(), confidence: z.coerce.number() }))
+        .optional(),
     }),
   ),
   totals: z
@@ -195,8 +261,34 @@ function normalizeAnalysis(
         proteinGrams: clampNonNeg(item.proteinGrams ?? item.protein ?? 0),
         carbGrams: clampNonNeg(item.carbGrams ?? item.carbs ?? 0),
         fatGrams: clampNonNeg(item.fatGrams ?? item.fat ?? 0),
+        candidates: item.candidates,
       });
-      return parsed.success ? parsed.data : null;
+      if (!parsed.success) {
+        return null;
+      }
+      const candidateNames = [
+        parsed.data.name,
+        ...(parsed.data.candidates ?? []).map((candidate) => candidate.name),
+      ];
+      const matched = candidateNames
+        .map((name) => matchIndianFood(name))
+        .find((food) => food != null);
+      if (!matched) {
+        return parsed.data;
+      }
+      return {
+        ...parsed.data,
+        name: matched.name,
+        portion: parsed.data.portion || matched.serving,
+        calories: matched.calories,
+        proteinGrams: matched.proteinGrams,
+        carbGrams: matched.carbGrams,
+        fatGrams: matched.fatGrams,
+        iconKey: matched.iconKey,
+        oily: matched.cooking === "fried" || matched.cooking === "oily",
+        sweet: matched.sweet,
+        foodId: matched.id,
+      };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
@@ -214,17 +306,17 @@ function normalizeAnalysis(
     { calories: 0, proteinGrams: 0, carbGrams: 0, fatGrams: 0 },
   );
 
-  const calories = Math.round(raw.totals?.calories ?? raw.calories ?? summed.calories);
-  const proteinGrams = round1(
-    raw.totals?.proteinGrams ?? raw.totals?.protein ?? raw.proteinGrams ?? summed.proteinGrams,
+  const calories = Math.round(summed.calories);
+  const proteinGrams = round1(summed.proteinGrams);
+  const carbGrams = round1(summed.carbGrams);
+  const fatGrams = round1(summed.fatGrams);
+  const matchedSodium = items.reduce((sum, item) => {
+    const food = item.foodId ? matchIndianFood(item.name) : null;
+    return sum + (food?.sodiumMg ?? 0);
+  }, 0);
+  const sodiumMg = Math.round(
+    matchedSodium > 0 ? matchedSodium : (raw.totals?.sodiumMg ?? raw.sodiumMg ?? 400),
   );
-  const carbGrams = round1(
-    raw.totals?.carbGrams ?? raw.totals?.carbs ?? raw.carbGrams ?? summed.carbGrams,
-  );
-  const fatGrams = round1(
-    raw.totals?.fatGrams ?? raw.totals?.fat ?? raw.fatGrams ?? summed.fatGrams,
-  );
-  const sodiumMg = Math.round(raw.totals?.sodiumMg ?? raw.sodiumMg ?? 400);
   const computed = computeMealBloatRisk({ sodiumMg, calories });
   const riskParsed = bloatRiskSchema.safeParse(raw.bloatRisk);
   const names = items.map((item) => item.name).join(", ");
@@ -271,7 +363,16 @@ export async function analyzeMealPhoto(input: {
     diet: input.payload.diet,
   });
 
-  if (!deepseekApiKey()) {
+  const providerReady =
+    mealVisionProvider() === "deepseek"
+      ? Boolean(deepseekApiKey())
+      : Boolean(
+          mealVisionProvider() === "openai"
+            ? process.env.OPENAI_API_KEY
+            : process.env.XAI_API_KEY,
+        ) || Boolean(deepseekApiKey());
+  if (!providerReady) {
+    console.info("[meal] vision ran=false reason=no-key");
     if (input.payload.photoBase64 || input.payload.photoUrl) {
       return {
         ...fallback,
@@ -307,9 +408,15 @@ export async function analyzeMealPhoto(input: {
       : null;
 
   const system = [
-    "You are Pelican's meal analyst. Identify every food item on the plate.",
+    "You are Pelican's meal analyst. List every distinct item separately.",
+    "Before naming an item, note color, texture, and shape. Flag fried or oily items and sweet dishes.",
+    "Do not collapse a plate into one dish. Aloo curry, poori, and halwa are three items, not dal.",
     "Reply with JSON only, using this shape:",
-    '{"items":[{"name":"dal","portion":"1 katori","calories":180,"proteinGrams":9,"carbGrams":22,"fatGrams":5}],"totals":{"calories":620,"proteinGrams":28,"carbGrams":70,"fatGrams":18,"sodiumMg":740},"sodiumMg":740,"bloatRisk":"moderate","summary":"You\'re eating dal, rice and paneer, about 620 kcal and 28 g protein","suggestions":[{"text":"Add paneer or tofu","iconKey":"paneer-tofu"},{"text":"Add a glass of milk","iconKey":"milk"}]}',
+    '{"items":[{"name":"aloo sabzi","portion":"1 katori","calories":180,"proteinGrams":3,"carbGrams":24,"fatGrams":8,"candidates":[{"name":"aloo sabzi","confidence":0.82},{"name":"aloo gobi","confidence":0.11},{"name":"mix veg","confidence":0.07}]}],"totals":{"calories":740,"proteinGrams":12,"carbGrams":100,"fatGrams":32,"sodiumMg":780},"summary":"Aloo curry, poori and suji halwa","suggestions":[{"text":"Replace poori with 2 roti","iconKey":"roti"}]}',
+    "Example plate: golden potato cubes in a thin gravy, two puffed fried breads, and a sweet brown semolina pudding. Items: aloo sabzi, poori, suji halwa.",
+    input.payload.hints?.length
+      ? `The user previously corrected similar items to: ${input.payload.hints.join(", ")}.`
+      : "",
     "iconKey must be one of green-veg-bowl, milk-bottle, paneer-tofu, banana, curd-bowl, dal-rice-bowl, eggs, water-glass, oats, roti, chicken, peanut-butter, nuts, sprouts, shake, salad, fruit-bowl, poha, rajma-rice, omelette, or null when nothing fits.",
     "Use constructive, non-shaming language. Estimate portions honestly.",
     dietRules(input.payload.diet),
@@ -334,15 +441,16 @@ export async function analyzeMealPhoto(input: {
       ]
     : `Analyze this meal description and estimate nutrition: ${input.payload.description}`;
 
-  const raw = await deepseekJson({
-    timeoutMs: 25_000,
-    temperature: 0.2,
-    maxTokens: 1400,
+  const provider = mealVisionProvider();
+  console.info(`[meal] vision provider=${provider} image=${Boolean(image)}`);
+  const raw = await mealVisionJson({
+    provider,
     messages: [
       { role: "system", content: system },
       { role: "user", content: userContent },
     ],
   });
+  console.info(`[meal] vision ran=${Boolean(raw)} provider=${provider}`);
 
   const parsed = mealVisionSchema.safeParse(raw);
   const analyzed = parsed.success

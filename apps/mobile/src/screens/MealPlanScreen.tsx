@@ -5,11 +5,15 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import {
+  NUTRITION_NOTICE,
+  buildDietChart,
   buildFallbackMealPlan,
   computeNutritionTargets,
+  projectWeight,
   type CustomPlan,
   type Goal,
   type MealPlanMeal,
@@ -183,6 +187,28 @@ export function MealPlanScreen({
         ))}
       </View>
       <Text style={styles.explain}>{targets.explanation}</Text>
+      <Text style={styles.explain}>{NUTRITION_NOTICE}</Text>
+      <DietWeek
+        answers={answers}
+        plan={plan}
+        goal={goal}
+        onLog={(meal) => {
+          void logMealRemote({
+            name: meal.title,
+            calories: meal.calories,
+            proteinGrams: meal.proteinGrams,
+            carbGrams: meal.carbGrams,
+            fatGrams: meal.fatGrams,
+            sodiumMg: 420,
+          });
+          onLogged({
+            label: meal.title,
+            calories: meal.calories,
+            protein: Math.round(meal.proteinGrams),
+            sodiumMg: 420,
+          });
+        }}
+      />
       <View style={styles.macros}>
         <MacroRing label="kcal" value={targets.dailyCalories} />
         <MacroRing label="protein" value={targets.proteinGrams} />
@@ -234,6 +260,81 @@ export function MealPlanScreen({
           ) : null}
         </ScrollView>
       )}
+    </View>
+  );
+}
+
+function DietWeek({
+  answers,
+  plan,
+  goal,
+  onLog,
+}: {
+  answers: OnboardingAnswers;
+  plan: CustomPlan;
+  goal: Goal;
+  onLog: (meal: { title: string; calories: number; proteinGrams: number; carbGrams: number; fatGrams: number }) => void;
+}) {
+  const chart = buildDietChart({
+    goal,
+    diet: answers.diet,
+    dailyCalories: plan.dailyCalories,
+  });
+  const [day, setDay] = useState(0);
+  const [weight, setWeight] = useState(String(answers.weightKg ?? ""));
+  const [logged, setLogged] = useState<string[]>([]);
+  const current = chart[day] ?? chart[0]!;
+  const startKg = answers.weightKg ?? 70;
+  const projection = projectWeight({
+    startKg,
+    tdee: plan.tdee,
+    dailyCalories: plan.dailyCalories,
+    weeks: 12,
+  });
+
+  return (
+    <View style={{ gap: 10, marginBottom: 12 }}>
+      <Text style={styles.mealTitle}>7-day chart</Text>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
+        {chart.map((item, index) => (
+          <Pressable key={item.label} onPress={() => setDay(index)} style={{ width: 72, padding: 8 }}>
+            <Text style={styles.slot}>{item.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {current.meals.map((meal) => (
+        <View key={meal.slot} style={styles.card}>
+          <FoodThumb iconKey={meal.foods[0]?.iconKey ?? null} />
+          <Text style={styles.mealTitle}>{meal.title}</Text>
+          <Text style={styles.meta}>
+            {meal.calories} kcal · {Math.round(meal.proteinGrams)}g protein
+          </Text>
+          <Pressable
+            style={styles.log}
+            onPress={() => {
+              onLog(meal);
+              setLogged((items) => [...items, `${current.day}-${meal.slot}`]);
+            }}
+          >
+            <Text style={styles.logLabel}>Follow this plan</Text>
+          </Pressable>
+        </View>
+      ))}
+      <Text style={styles.meta}>
+        Adherence {Math.round((logged.length / Math.max(1, chart.length * 4)) * 100)}% this week
+      </Text>
+      <Text style={styles.explain}>
+        Estimate only: about {projection.expectedKg} kg in 12 weeks if followed, with a realistic adherence band.
+      </Text>
+      <TextInput
+        value={weight}
+        onChangeText={setWeight}
+        keyboardType="numeric"
+        placeholder="Log weight kg"
+        placeholderTextColor={editorial.muted}
+        style={styles.card}
+      />
+      {weight ? <Text style={styles.meta}>Logged weight {weight} kg</Text> : null}
     </View>
   );
 }

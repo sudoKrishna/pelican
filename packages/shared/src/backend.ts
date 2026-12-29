@@ -390,6 +390,13 @@ export const mealItemSchema = z.object({
   proteinGrams: z.number().nonnegative(),
   carbGrams: z.number().nonnegative(),
   fatGrams: z.number().nonnegative(),
+  iconKey: z.string().nullable().optional(),
+  oily: z.boolean().optional(),
+  sweet: z.boolean().optional(),
+  foodId: z.string().optional(),
+  candidates: z
+    .array(z.object({ name: z.string(), confidence: z.number() }))
+    .optional(),
 });
 export type MealItem = z.infer<typeof mealItemSchema>;
 
@@ -447,6 +454,7 @@ export const analyzeMealSchema = z
     photoBase64: z.string().min(1).optional(),
     photoUrl: z.string().min(1).optional(),
     description: z.string().min(1).optional(),
+    hints: z.array(z.string().min(1)).max(8).optional(),
     diet: z
       .enum([
         "balanced",
