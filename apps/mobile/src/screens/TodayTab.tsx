@@ -225,7 +225,7 @@ export function TodayTab({
           <View style={styles.emptyMeals}>
             <FoodThumb iconKey="dal-rice-bowl" size={52} />
             <FoodThumb iconKey="green-veg-bowl" size={52} />
-            <Text style={styles.emptyCopy}>No meals yet. Snap a plate to log it.</Text>
+            <Text style={styles.emptyCopy}>No meals yet. Scan a meal to log it.</Text>
           </View>
         ) : (
           daily.meals.map((meal) => (
@@ -245,7 +245,7 @@ export function TodayTab({
             <Text style={styles.quickLabel}>+250ml Water</Text>
           </Pressable>
           <Pressable style={styles.quickBtnDark} onPress={onLogMeal}>
-            <Text style={styles.quickLabelDark}>Snap a meal</Text>
+            <Text style={styles.quickLabelDark}>Scan meal</Text>
           </Pressable>
         </View>
         <Pressable onPress={onOpenPaywall}>

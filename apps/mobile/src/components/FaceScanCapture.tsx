@@ -17,6 +17,8 @@ import {
 import { hapticLight, hapticSuccess } from "../haptics";
 import { submitFaceScan } from "../api";
 import { compressPhoto } from "../photo";
+import { useReduceMotion } from "../reduceMotion";
+import { waitForScanCycle } from "../scanTiming";
 import {
   clearScanDraft,
   readScanDraft,
@@ -26,9 +28,12 @@ import {
   type ScanDraftContext,
 } from "../storage";
 import { editorial } from "../theme";
+import { FaceScanReveal } from "./FaceScanReveal";
 import { Glyph } from "./Glyph";
+import { SCAN_MIN_MS, ScanAnimation } from "./ScanAnimation";
 
 type Angle = ScanDraftAngle;
+type Phase = "capture" | "scanning" | "reveal";
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -89,14 +94,17 @@ export function FaceScanCapture({
   onBeforeCapture?: () => Promise<void>;
   onComplete: (scan: FaceScanResult) => void;
 }) {
+  const reduceMotion = useReduceMotion();
   const [angle, setAngle] = useState<Angle>("front");
   const [frontUri, setFrontUri] = useState<string | null>(null);
   const [sideUri, setSideUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [analyzing, setAnalyzing] = useState(false);
+  const [phase, setPhase] = useState<Phase>("capture");
+  const [result, setResult] = useState<FaceScanResult | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const currentUri = angle === "front" ? frontUri : sideUri;
+  const scanPhoto = frontUri ?? sideUri;
 
   function rememberDraft(next: ScanDraft) {
     setAngle(next.angle);
@@ -171,7 +179,7 @@ export function FaceScanCapture({
   }, [draftContext]);
 
   async function capture(mode: "camera" | "library") {
-    if (!restored || busy) {
+    if (!restored || busy || phase !== "capture") {
       return;
     }
     setBusy(true);
@@ -223,11 +231,12 @@ export function FaceScanCapture({
   }
 
   async function finish(source: FaceScanResult["source"]) {
-    if (analyzing) {
+    if (phase !== "capture") {
       return;
     }
-    setAnalyzing(true);
-    setNote("Analyzing your scan…");
+    setPhase("scanning");
+    setNote(null);
+    const startedAt = Date.now();
     const local = generateFaceScan(answers, {
       frontUri,
       sideUri,
@@ -235,6 +244,7 @@ export function FaceScanCapture({
       previous: previous ?? answers.faceScan,
       scanIndex,
     });
+    let scan = local;
     try {
       const front = frontUri ? await compressPhoto(frontUri) : null;
       const side = sideUri ? await compressPhoto(sideUri) : null;
@@ -245,16 +255,15 @@ export function FaceScanCapture({
         frontUri,
         sideUri,
       });
-      void hapticSuccess();
-      void clearScanDraft();
-      onComplete(remote ?? local);
+      scan = remote ?? local;
     } catch {
-      void hapticSuccess();
-      void clearScanDraft();
-      onComplete(local);
-    } finally {
-      setAnalyzing(false);
+      scan = local;
     }
+    await waitForScanCycle(startedAt, reduceMotion ? 900 : SCAN_MIN_MS);
+    void hapticSuccess();
+    void clearScanDraft();
+    setResult(scan);
+    setPhase("reveal");
   }
 
   function advance() {
@@ -272,6 +281,24 @@ export function FaceScanCapture({
       return;
     }
     void finish(frontUri || sideUri ? (frontUri && sideUri ? "library" : "guided") : "guided");
+  }
+
+  if (phase === "scanning") {
+    return (
+      <View style={styles.scanRoot}>
+        <ScanAnimation mode="face" photoUri={scanPhoto} running />
+      </View>
+    );
+  }
+
+  if (phase === "reveal" && result) {
+    return (
+      <FaceScanReveal
+        scan={result}
+        continueLabel={continueLabel}
+        onContinue={() => onComplete(result)}
+      />
+    );
   }
 
   return (
@@ -311,7 +338,7 @@ export function FaceScanCapture({
       </View>
 
       {note ? <Text style={styles.note}>{note}</Text> : null}
-      {busy || analyzing ? <ActivityIndicator color={editorial.ink} /> : null}
+      {busy ? <ActivityIndicator color={editorial.ink} /> : null}
 
       <View style={styles.actions}>
         <Pressable
@@ -360,6 +387,12 @@ export function FaceScanCapture({
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 24, paddingBottom: 16 },
+  scanRoot: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+    justifyContent: "center",
+  },
   kicker: {
     marginTop: 4,
     fontSize: 12,
