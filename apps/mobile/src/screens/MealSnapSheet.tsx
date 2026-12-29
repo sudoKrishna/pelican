@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
+  Animated,
   Image,
   Pressable,
   ScrollView,
@@ -11,11 +11,19 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import type { Diet, MealAnalysis } from "@pelican/shared";
+import samplePlate from "../../assets/food/food-dal-rice-bowl.jpg";
 import { analyzeMealRemote, logMealRemote } from "../api";
 import { FoodThumb } from "../components/FoodThumb";
-import { hapticLight } from "../haptics";
+import { SCAN_MIN_MS, ScanAnimation } from "../components/ScanAnimation";
+import { hapticLight, hapticSuccess } from "../haptics";
+import { estimateMealLocal } from "../mealEstimate";
+import { EASE_OUT, useAnimatedValue } from "../motion";
 import { compressPhoto } from "../photo";
+import { useReduceMotion } from "../reduceMotion";
+import { waitForScanCycle } from "../scanTiming";
 import { editorial } from "../theme";
+
+type Phase = "pick" | "scanning" | "result";
 
 export function MealSnapSheet({
   diet,
@@ -31,13 +39,50 @@ export function MealSnapSheet({
     sodiumMg: number;
   }) => void;
 }) {
+  const reduceMotion = useReduceMotion();
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<MealAnalysis | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<Phase>("pick");
   const [note, setNote] = useState<string | null>(null);
   const [portion, setPortion] = useState(1);
   const [manualName, setManualName] = useState("");
   const [manualCalories, setManualCalories] = useState("420");
+  const [localEstimate, setLocalEstimate] = useState(false);
+
+  async function analyzePhoto(uri: string) {
+    setPhotoUri(uri);
+    setPhase("scanning");
+    setNote(null);
+    setAnalysis(null);
+    setLocalEstimate(false);
+    const startedAt = Date.now();
+    const compressed = await compressPhoto(uri);
+    const nextUri = compressed?.uri ?? uri;
+    setPhotoUri(nextUri);
+
+    let next: MealAnalysis | null = null;
+    try {
+      const remote = await analyzeMealRemote({
+        photoBase64: compressed?.base64,
+        diet,
+      });
+      if (remote.ok) {
+        next = remote.data;
+      }
+    } catch {
+      next = null;
+    }
+
+    if (!next) {
+      next = estimateMealLocal({ photoUri: nextUri, diet });
+      setLocalEstimate(true);
+    }
+
+    await waitForScanCycle(startedAt, reduceMotion ? 900 : SCAN_MIN_MS);
+    void hapticSuccess();
+    setAnalysis(next);
+    setPhase("result");
+  }
 
   async function pick(mode: "camera" | "library") {
     void hapticLight();
@@ -48,7 +93,7 @@ export function MealSnapSheet({
           ? await ImagePicker.requestCameraPermissionsAsync()
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setNote("Camera or photos are unavailable. You can log this meal manually.");
+        setNote("Camera or photos are unavailable. You can scan a sample plate or log this meal manually.");
         return;
       }
       const result =
@@ -59,27 +104,10 @@ export function MealSnapSheet({
       if (!uri) {
         return;
       }
-      setBusy(true);
-      const compressed = await compressPhoto(uri);
-      setPhotoUri(compressed?.uri ?? uri);
-      const remote = await analyzeMealRemote({
-        photoBase64: compressed?.base64,
-        diet,
-      });
-      if (!remote.ok) {
-        setNote(
-          remote.status === 402
-            ? "Snap-a-meal is locked on this plan. You can still log manually."
-            : "Could not analyze that photo. Log the meal manually and keep going.",
-        );
-        setAnalysis(null);
-        return;
-      }
-      setAnalysis(remote.data);
+      await analyzePhoto(uri);
     } catch {
-      setNote("Something went wrong. Log the meal manually.");
-    } finally {
-      setBusy(false);
+      setNote("Something went wrong. Scan a sample plate or log the meal manually.");
+      setPhase("pick");
     }
   }
 
@@ -124,62 +152,70 @@ export function MealSnapSheet({
     });
   }
 
+  if (phase === "scanning") {
+    return (
+      <View style={styles.root}>
+        <View style={styles.head}>
+          <Text style={styles.title}>Scanning meal</Text>
+        </View>
+        <View style={styles.scanBody}>
+          <ScanAnimation
+            mode="meal"
+            photoUri={photoUri && photoUri !== "sample-plate" ? photoUri : null}
+            photoSource={photoUri === "sample-plate" ? samplePlate : undefined}
+            running
+          />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
       <View style={styles.head}>
         <Pressable onPress={onClose}>
           <Text style={styles.close}>Close</Text>
         </Pressable>
-        <Text style={styles.title}>Snap a meal</Text>
+        <Text style={styles.title}>Scan meal</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.actions}>
-          <Pressable style={styles.primary} onPress={() => void pick("camera")}>
-            <Text style={styles.primaryLabel}>Take photo</Text>
-          </Pressable>
-          <Pressable style={styles.secondary} onPress={() => void pick("library")}>
-            <Text style={styles.secondaryLabel}>Choose photo</Text>
-          </Pressable>
-        </View>
-        {busy ? <ActivityIndicator color={editorial.ink} /> : null}
-        {note ? <Text style={styles.note}>{note}</Text> : null}
-        {photoUri && analysis ? (
-          <View style={styles.card}>
-            <Image source={{ uri: photoUri }} style={styles.photo} />
-            <Text style={styles.summary}>{analysis.summary}</Text>
-            {analysis.items.map((item) => (
-              <View key={item.name} style={styles.item}>
-                <Text style={styles.itemName}>
-                  {item.name} · {item.portion}
-                </Text>
-                <Text style={styles.itemMeta}>
-                  {Math.round(item.calories * portion)} kcal · {Math.round(item.proteinGrams * portion)}g protein
-                </Text>
-              </View>
-            ))}
-            <Text style={styles.meta}>
-              {Math.round(analysis.totals.calories * portion)} kcal · sodium{" "}
-              {Math.round(analysis.totals.sodiumMg * portion)} mg · {analysis.bloatRisk} bloat
-            </Text>
-            <View style={styles.portion}>
-              <Pressable onPress={() => setPortion((value) => Math.max(0.5, value - 0.25))}>
-                <Text style={styles.portionBtn}>−</Text>
+        {phase === "pick" ? (
+          <>
+            <View style={styles.actions}>
+              <Pressable style={styles.primary} onPress={() => void pick("camera")}>
+                <Text style={styles.primaryLabel}>Take photo</Text>
               </Pressable>
-              <Text style={styles.portionValue}>{portion.toFixed(2)}x portion</Text>
-              <Pressable onPress={() => setPortion((value) => Math.min(2, value + 0.25))}>
-                <Text style={styles.portionBtn}>+</Text>
+              <Pressable style={styles.secondary} onPress={() => void pick("library")}>
+                <Text style={styles.secondaryLabel}>Choose photo</Text>
               </Pressable>
             </View>
-            {analysis.suggestions.map((suggestion) => (
-              <View key={suggestion.text} style={styles.suggest}>
-                <FoodThumb iconKey={suggestion.iconKey} size={44} />
-                <Text style={styles.suggestText}>{suggestion.text}</Text>
-              </View>
-            ))}
-            <Pressable style={styles.primary} onPress={() => void logAnalyzed()}>
-              <Text style={styles.primaryLabel}>Log meal</Text>
+            {note ? <Text style={styles.note}>{note}</Text> : null}
+            <Pressable
+              onPress={() => {
+                void hapticLight();
+                void analyzePhoto("sample-plate");
+              }}
+            >
+              <Text style={styles.sample}>Scan a sample plate</Text>
             </Pressable>
-          </View>
+          </>
+        ) : null}
+
+        {phase === "result" && analysis ? (
+          <MealResultCard
+            photoUri={photoUri}
+            analysis={analysis}
+            portion={portion}
+            localEstimate={localEstimate}
+            onPortion={setPortion}
+            onLog={() => void logAnalyzed()}
+            onAgain={() => {
+              setPhase("pick");
+              setAnalysis(null);
+              setPhotoUri(null);
+              setPortion(1);
+            }}
+          />
         ) : null}
 
         <View style={styles.manual}>
@@ -208,12 +244,151 @@ export function MealSnapSheet({
   );
 }
 
+function MealResultCard({
+  photoUri,
+  analysis,
+  portion,
+  localEstimate,
+  onPortion,
+  onLog,
+  onAgain,
+}: {
+  photoUri: string | null;
+  analysis: MealAnalysis;
+  portion: number;
+  localEstimate: boolean;
+  onPortion: (next: number | ((value: number) => number)) => void;
+  onLog: () => void;
+  onAgain: () => void;
+}) {
+  const reduceMotion = useReduceMotion();
+  const appear = useAnimatedValue(0);
+  const [calories, setCalories] = useState(0);
+  const shownCalories = reduceMotion
+    ? analysis.totals.calories * portion
+    : calories;
+
+  useEffect(() => {
+    appear.setValue(0);
+    Animated.timing(appear, {
+      toValue: 1,
+      duration: reduceMotion ? 160 : 380,
+      easing: EASE_OUT,
+      useNativeDriver: true,
+    }).start();
+  }, [appear, reduceMotion]);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      return;
+    }
+    const target = analysis.totals.calories * portion;
+    const started = Date.now();
+    let frame = 0;
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - started) / 800);
+      const eased = 1 - (1 - t) ** 3;
+      setCalories(target * eased);
+      if (t < 1) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [analysis.totals.calories, portion, reduceMotion]);
+
+  const translateY = appear.interpolate({
+    inputRange: [0, 1],
+    outputRange: [16, 0],
+  });
+  const riskTone =
+    analysis.bloatRisk === "high"
+      ? styles.badgeHigh
+      : analysis.bloatRisk === "moderate"
+        ? styles.badgeWatch
+        : styles.badgeGood;
+
+  return (
+    <Animated.View
+      style={[
+        styles.card,
+        { opacity: appear, transform: [{ translateY }] },
+      ]}
+    >
+      {photoUri && photoUri !== "sample-plate" ? (
+        <Image source={{ uri: photoUri }} style={styles.photo} />
+      ) : (
+        <Image source={samplePlate} style={styles.photo} />
+      )}
+      <Text style={styles.summary}>{analysis.summary}</Text>
+      <Text style={styles.calories}>{Math.round(shownCalories)} kcal</Text>
+      <View style={styles.macros}>
+        <Macro label="Protein" value={`${Math.round(analysis.totals.proteinGrams * portion)}g`} />
+        <Macro label="Carbs" value={`${Math.round(analysis.totals.carbGrams * portion)}g`} />
+        <Macro label="Fat" value={`${Math.round(analysis.totals.fatGrams * portion)}g`} />
+      </View>
+      <View style={[styles.badge, riskTone]}>
+        <Text style={styles.badgeLabel}>
+          {analysis.bloatRisk} bloat · sodium {Math.round(analysis.totals.sodiumMg * portion)} mg
+        </Text>
+      </View>
+      <Text style={styles.tip}>{analysis.bloatTip}</Text>
+      {localEstimate ? (
+        <Text style={styles.note}>Estimated locally. Connect the API for photo analysis.</Text>
+      ) : null}
+      {analysis.items.map((item) => (
+        <View key={item.name} style={styles.item}>
+          <Text style={styles.itemName}>
+            {item.name} · {item.portion}
+          </Text>
+          <Text style={styles.itemMeta}>
+            {Math.round(item.calories * portion)} kcal · {Math.round(item.proteinGrams * portion)}g protein
+          </Text>
+        </View>
+      ))}
+      <View style={styles.portion}>
+        <Pressable onPress={() => onPortion((value) => Math.max(0.5, value - 0.25))}>
+          <Text style={styles.portionBtn}>−</Text>
+        </Pressable>
+        <Text style={styles.portionValue}>{portion.toFixed(2)}x portion</Text>
+        <Pressable onPress={() => onPortion((value) => Math.min(2, value + 0.25))}>
+          <Text style={styles.portionBtn}>+</Text>
+        </Pressable>
+      </View>
+      {analysis.suggestions.map((suggestion) => (
+        <View key={suggestion.text} style={styles.suggest}>
+          <FoodThumb iconKey={suggestion.iconKey} size={44} />
+          <Text style={styles.suggestText}>{suggestion.text}</Text>
+        </View>
+      ))}
+      <Pressable style={styles.primary} onPress={onLog}>
+        <Text style={styles.primaryLabel}>Log to today</Text>
+      </Pressable>
+      <Pressable onPress={onAgain}>
+        <Text style={styles.sample}>Scan another meal</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function Macro({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.macro}>
+      <Text style={styles.macroLabel}>{label}</Text>
+      <Text style={styles.macroValue}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: editorial.canvas },
   head: { paddingHorizontal: 20, paddingTop: 8, gap: 8 },
   close: { color: editorial.subtitle },
   title: { fontSize: 32, fontWeight: "500", letterSpacing: -0.8, color: editorial.ink },
   content: { padding: 20, gap: 12, paddingBottom: 32 },
+  scanBody: { flex: 1, justifyContent: "center", paddingHorizontal: 20 },
   actions: { flexDirection: "row", gap: 8 },
   primary: {
     flex: 1,
@@ -235,13 +410,46 @@ const styles = StyleSheet.create({
   },
   secondaryLabel: { color: editorial.ink, fontWeight: "500" },
   note: { fontSize: 13, color: editorial.subtitle },
+  sample: {
+    textAlign: "center",
+    color: editorial.subtitle,
+    fontSize: 14,
+    marginTop: 4,
+  },
   card: { backgroundColor: editorial.surface, borderRadius: 18, padding: 14, gap: 10 },
   photo: { width: "100%", height: 180, borderRadius: 14, backgroundColor: "#FFFFFF" },
   summary: { fontSize: 16, lineHeight: 22, color: editorial.ink, fontWeight: "500" },
+  calories: {
+    fontSize: 32,
+    fontWeight: "500",
+    letterSpacing: -0.8,
+    color: editorial.ink,
+  },
+  macros: { flexDirection: "row", gap: 8 },
+  macro: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    paddingVertical: 10,
+    alignItems: "center",
+    gap: 2,
+  },
+  macroLabel: { fontSize: 11, color: editorial.muted, fontWeight: "500" },
+  macroValue: { fontSize: 15, color: editorial.ink, fontWeight: "500" },
+  badge: {
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  badgeGood: { backgroundColor: editorial.peachFill },
+  badgeWatch: { backgroundColor: "#FFFFFF" },
+  badgeHigh: { backgroundColor: "#FDECEC" },
+  badgeLabel: { fontSize: 12, fontWeight: "500", color: editorial.ink },
+  tip: { fontSize: 13, lineHeight: 18, color: editorial.subtitle },
   item: { gap: 2 },
   itemName: { fontSize: 14, color: editorial.ink, fontWeight: "500" },
   itemMeta: { fontSize: 12, color: editorial.subtitle },
-  meta: { fontSize: 13, color: editorial.subtitle },
   portion: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 16 },
   portionBtn: { fontSize: 24, color: editorial.ink, paddingHorizontal: 8 },
   portionValue: { fontSize: 14, color: editorial.ink },
