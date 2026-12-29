@@ -56,7 +56,7 @@ describe("billing and meal plans", () => {
     const session = await signIn("billing@pelican.test");
     const plans = await request("/api/v1/billing/plans", { token: session.token });
     assert.equal(plans.response.status, 200);
-    assert.equal((plans.body.trial as Json).priceInr, 4);
+    assert.equal((plans.body.trial as Json).priceInr, 5);
     const catalog = plans.body.plans as Array<{ id: string; priceInr: number; badge: string | null }>;
     assert.equal(catalog.find((plan) => plan.id === "pro")?.priceInr, 150);
     assert.equal(catalog.find((plan) => plan.id === "pro")?.badge, "Most popular");

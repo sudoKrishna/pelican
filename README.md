@@ -59,10 +59,12 @@ Dodo is the primary payment provider when `DODO_PAYMENTS_API_KEY` is set. Test m
 Dashboard steps:
 
 1. Create three subscription products priced in INR: Plus ₹50/month, Pro ₹150/month, Premium ₹500/month.
-2. On each product, set Trial Period Days to `3`. Dodo paid trials use `trial_amount` on the product price, in paise. The app offers a ₹4 trial, but Dodo requires INR payments of at least ₹5.00, so set Trial Amount to `500` (₹5) — the closest charge Dodo will accept.
+2. On each product, set Trial Period Days to `3` and Trial Amount to `500` paise. Dodo paid trials use `trial_amount` on the product price, in paise, and the app charges a ₹5 trial.
 3. Copy the three product ids into `DODO_PRODUCT_PLUS`, `DODO_PRODUCT_PRO`, and `DODO_PRODUCT_PREMIUM`.
 4. Create a webhook pointing at `<API_URL>/api/v1/billing/webhook` and copy the signing secret into `DODO_PAYMENTS_WEBHOOK_SECRET`.
 5. The webhook needs a public URL. For local testing, expose the API with a tunnel such as `cloudflared` or ngrok and use that URL.
+
+Plus stays at ₹50/month for now. Per Dodo's docs (https://docs.dodopayments.com/features/payment-methods/india), an INR payment must be at least ₹5.00, and INR subscriptions must also be at least the equivalent of USD $1.00, so a ₹50 subscription product may be rejected by Dodo. If it is, raise the Plus price in the shared config (`packages/shared/src/billing.ts`). If Dodo checkout creation fails, the API returns HTTP 422 with a readable message and the paywall shows that message.
 
 The paywall opens Dodo checkout in the browser and returns through `pelican://billing/return`. Entitlements update from the webhook, so the app polls `GET /api/v1/billing/me` for about 15 seconds after return.
 

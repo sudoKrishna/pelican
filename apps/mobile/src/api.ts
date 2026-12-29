@@ -332,22 +332,48 @@ export async function startTrialRemote(plan: PlanId): Promise<boolean> {
   return result.ok;
 }
 
-export async function createCheckoutRemote(plan: PlanId): Promise<{
-  checkoutUrl: string | null;
-  mocked: boolean;
-} | null> {
-  const result = await authed(
-    "/api/v1/billing/checkout",
-    { method: "POST", body: JSON.stringify({ plan }) },
-    (value) => value as { checkout_url?: unknown; mocked?: unknown },
-  );
-  if (!result.ok) {
-    return null;
+export async function createCheckoutRemote(plan: PlanId): Promise<
+  | { ok: true; checkoutUrl: string | null; mocked: boolean }
+  | { ok: false; message: string; offline: boolean }
+> {
+  try {
+    const session = await readApiSession();
+    if (!session?.token) {
+      return {
+        ok: false,
+        offline: false,
+        message: "Sign in again before starting checkout.",
+      };
+    }
+    const response = await request("/api/v1/billing/checkout", {
+      method: "POST",
+      token: session.token,
+      body: JSON.stringify({ plan }),
+    });
+    const payload = (await response.json().catch(() => null)) as {
+      checkout_url?: unknown;
+      mocked?: unknown;
+      error?: unknown;
+    } | null;
+    if (!response.ok) {
+      const message =
+        typeof payload?.error === "string" && payload.error.trim()
+          ? payload.error.trim()
+          : "Checkout could not start. Try another plan, or try again in a moment.";
+      return { ok: false, offline: false, message };
+    }
+    return {
+      ok: true,
+      checkoutUrl: typeof payload?.checkout_url === "string" ? payload.checkout_url : null,
+      mocked: Boolean(payload?.mocked),
+    };
+  } catch {
+    return {
+      ok: false,
+      offline: true,
+      message: "Checkout is unavailable right now. Check your connection and try again.",
+    };
   }
-  return {
-    checkoutUrl: typeof result.data.checkout_url === "string" ? result.data.checkout_url : null,
-    mocked: Boolean(result.data.mocked),
-  };
 }
 
 export async function createPortalRemote(): Promise<string | null> {

@@ -40,6 +40,7 @@ import {
   toggleProtocolItem,
 } from "./looks-service.js";
 import {
+  CheckoutError,
   EntitlementError,
   createCheckout,
   createPortal,
@@ -298,7 +299,10 @@ v1.post("/billing/checkout", async (c) => {
   }
   try {
     return c.json(await createCheckout(c.get("user"), parsed.data.plan));
-  } catch {
+  } catch (error) {
+    if (error instanceof CheckoutError) {
+      return c.json({ error: error.message }, 422);
+    }
     return c.json({ error: "Checkout unavailable" }, 502);
   }
 });

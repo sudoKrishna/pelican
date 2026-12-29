@@ -11,7 +11,7 @@ import {
 
 describe("plan config", () => {
   it("keeps INR prices, trial, and the Pro highlight in one catalog", () => {
-    assert.equal(TRIAL_CONFIG.priceInr, 4);
+    assert.equal(TRIAL_CONFIG.priceInr, 5);
     assert.equal(TRIAL_CONFIG.days, 3);
     assert.equal(planById("plus").priceInr, 50);
     assert.equal(planById("pro").priceInr, 150);

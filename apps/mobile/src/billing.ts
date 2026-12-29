@@ -24,21 +24,43 @@ export async function pollBillingActive(timeoutMs = 15_000): Promise<boolean> {
 export async function startPlanCheckout(plan: PlanId): Promise<{
   ok: boolean;
   confirming: boolean;
+  offline: boolean;
+  message: string | null;
 }> {
   const checkout = await createCheckoutRemote(plan);
-  if (!checkout) {
-    return { ok: false, confirming: false };
+  if (!checkout.ok) {
+    return {
+      ok: false,
+      confirming: false,
+      offline: checkout.offline,
+      message: checkout.message,
+    };
   }
   if (!checkout.checkoutUrl) {
-    return { ok: checkout.mocked, confirming: false };
+    return {
+      ok: checkout.mocked,
+      confirming: false,
+      offline: false,
+      message: checkout.mocked ? null : "Checkout did not return a payment page.",
+    };
   }
   try {
     await WebBrowser.openAuthSessionAsync(checkout.checkoutUrl, RETURN_URL);
   } catch {
-    return { ok: false, confirming: false };
+    return {
+      ok: false,
+      confirming: false,
+      offline: false,
+      message: "Checkout closed before payment finished. You can try again.",
+    };
   }
   const active = await pollBillingActive();
-  return { ok: active, confirming: true };
+  return {
+    ok: active,
+    confirming: true,
+    offline: false,
+    message: active ? null : "Payment is still confirming. You can restore in a moment.",
+  };
 }
 
 export async function openManageSubscription(): Promise<boolean> {

@@ -49,16 +49,18 @@ export function PaywallScreen({
         onDone();
         return;
       }
-      if (result.confirming) {
-        setNote("Payment is still confirming. You can restore in a moment.");
+      if (result.offline) {
+        setNote("Checkout is unavailable. Continuing with local access for now.");
+        await entitlement.setLocalPlan(selected, "trial");
+        onDone();
         return;
       }
-      await entitlement.setLocalPlan(selected, "trial");
-      onDone();
+      setNote(
+        result.message ??
+          "Checkout could not start. Try another plan, or try again in a moment.",
+      );
     } catch {
-      setNote("Checkout is unavailable. Continuing with local access for now.");
-      await entitlement.setLocalPlan(selected, "trial");
-      onDone();
+      setNote("Checkout could not start. Try another plan, or try again in a moment.");
     } finally {
       setBusy(false);
       setConfirming(false);

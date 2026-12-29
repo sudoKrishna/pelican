@@ -186,4 +186,24 @@ describe("dodo webhooks", () => {
     me = await request("/api/v1/billing/me", { token: session.token });
     assert.equal((me.body.subscription as Json).status, "expired");
   });
+
+  it("returns a readable 422 when Dodo checkout cannot start for a plan", async () => {
+    process.env.DODO_PAYMENTS_API_KEY = "test_dodo_key";
+    delete process.env.DODO_PRODUCT_PLUS;
+    try {
+      const session = await signIn("dodo-checkout@pelican.test");
+      const checkout = await request("/api/v1/billing/checkout", {
+        method: "POST",
+        token: session.token,
+        body: JSON.stringify({ plan: "plus" }),
+      });
+      assert.equal(checkout.response.status, 422);
+      assert.equal(
+        checkout.body.error,
+        "Checkout is not configured for Plus. Add the Dodo product id and try again.",
+      );
+    } finally {
+      delete process.env.DODO_PAYMENTS_API_KEY;
+    }
+  });
 });
