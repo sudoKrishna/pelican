@@ -153,15 +153,22 @@ model MealPlan {
 }
 
 model Subscription {
-  id               String      @id @default(cuid())
-  userId           String      @unique
-  user             UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan             String
-  status           String
-  trialEndsAt      DateTime?
-  currentPeriodEnd DateTime?
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  id                  String      @id @default(cuid())
+  userId              String      @unique
+  user                UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                String
+  status              String
+  trialEndsAt         DateTime?
+  currentPeriodEnd    DateTime?
+  dodoCustomerId      String?
+  dodoSubscriptionId  String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+}
+
+model ProcessedWebhook {
+  id        String   @id
+  createdAt DateTime @default(now())
 }
 
 model FaceScan {

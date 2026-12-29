@@ -9,14 +9,77 @@ import {
 } from "@pelican/shared";
 import { newId, storeMode } from "./runtime.js";
 
-type StoredSubscription = SubscriptionRecord & { userId: string };
+type StoredSubscription = SubscriptionRecord & {
+  userId: string;
+  dodoCustomerId?: string | null;
+  dodoSubscriptionId?: string | null;
+};
 
 const memoryPlans: MealPlanRecord[] = [];
 const memorySubs: StoredSubscription[] = [];
+const memoryWebhooks = new Set<string>();
 
 export function resetBillingMemory(): void {
   memoryPlans.length = 0;
   memorySubs.length = 0;
+  memoryWebhooks.clear();
+}
+
+export async function claimWebhookId(id: string): Promise<boolean> {
+  if ((await storeMode()) === "memory") {
+    if (memoryWebhooks.has(id)) {
+      return false;
+    }
+    memoryWebhooks.add(id);
+    return true;
+  }
+  try {
+    await prisma.processedWebhook.create({ data: { id } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function getDodoIds(userId: string): Promise<{
+  dodoCustomerId: string | null;
+  dodoSubscriptionId: string | null;
+}> {
+  if ((await storeMode()) === "memory") {
+    const stored = memorySubs.find((item) => item.userId === userId);
+    return {
+      dodoCustomerId: stored?.dodoCustomerId ?? null,
+      dodoSubscriptionId: stored?.dodoSubscriptionId ?? null,
+    };
+  }
+  const row = await prisma.subscription.findUnique({ where: { userId } });
+  return {
+    dodoCustomerId: row?.dodoCustomerId ?? null,
+    dodoSubscriptionId: row?.dodoSubscriptionId ?? null,
+  };
+}
+
+export async function findUserIdByDodo(input: {
+  customerId?: string | null;
+  subscriptionId?: string | null;
+}): Promise<string | null> {
+  if ((await storeMode()) === "memory") {
+    const match = memorySubs.find(
+      (item) =>
+        (input.subscriptionId && item.dodoSubscriptionId === input.subscriptionId) ||
+        (input.customerId && item.dodoCustomerId === input.customerId),
+    );
+    return match?.userId ?? null;
+  }
+  const row = await prisma.subscription.findFirst({
+    where: {
+      OR: [
+        ...(input.subscriptionId ? [{ dodoSubscriptionId: input.subscriptionId }] : []),
+        ...(input.customerId ? [{ dodoCustomerId: input.customerId }] : []),
+      ],
+    },
+  });
+  return row?.userId ?? null;
 }
 
 function asPlan(row: {
@@ -174,10 +237,18 @@ export async function saveSubscription(
     status: SubscriptionStatus;
     trialEndsAt: string | null;
     currentPeriodEnd: string | null;
+    dodoCustomerId?: string | null;
+    dodoSubscriptionId?: string | null;
   },
 ): Promise<SubscriptionRecord> {
   if ((await storeMode()) === "memory") {
-    const stored: StoredSubscription = { userId, ...input };
+    const previous = memorySubs.find((item) => item.userId === userId);
+    const stored: StoredSubscription = {
+      userId,
+      ...input,
+      dodoCustomerId: input.dodoCustomerId ?? previous?.dodoCustomerId ?? null,
+      dodoSubscriptionId: input.dodoSubscriptionId ?? previous?.dodoSubscriptionId ?? null,
+    };
     const index = memorySubs.findIndex((item) => item.userId === userId);
     if (index >= 0) {
       memorySubs[index] = stored;
@@ -194,6 +265,10 @@ export async function saveSubscription(
       status: input.status,
       trialEndsAt: input.trialEndsAt ? new Date(input.trialEndsAt) : null,
       currentPeriodEnd: input.currentPeriodEnd ? new Date(input.currentPeriodEnd) : null,
+      ...(input.dodoCustomerId !== undefined ? { dodoCustomerId: input.dodoCustomerId } : {}),
+      ...(input.dodoSubscriptionId !== undefined
+        ? { dodoSubscriptionId: input.dodoSubscriptionId }
+        : {}),
     },
     create: {
       userId,
@@ -201,6 +276,8 @@ export async function saveSubscription(
       status: input.status,
       trialEndsAt: input.trialEndsAt ? new Date(input.trialEndsAt) : null,
       currentPeriodEnd: input.currentPeriodEnd ? new Date(input.currentPeriodEnd) : null,
+      dodoCustomerId: input.dodoCustomerId ?? null,
+      dodoSubscriptionId: input.dodoSubscriptionId ?? null,
     },
   });
   return {

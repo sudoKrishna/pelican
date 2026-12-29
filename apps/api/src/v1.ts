@@ -40,12 +40,16 @@ import {
   toggleProtocolItem,
 } from "./looks-service.js";
 import {
+  CheckoutError,
   EntitlementError,
+  createCheckout,
+  createPortal,
   getBillingMe,
   listBillingPlans,
   requireFeature,
   startTrial,
 } from "./billing-service.js";
+import { handleDodoWebhook } from "./dodo-webhook.js";
 import {
   generateUserMealPlan,
   getTodayMealPlan,
@@ -88,7 +92,12 @@ v1.post("/auth/session", async (c) => {
 });
 
 v1.use("*", async (c, next) => {
-  if (c.req.path === "/auth/session" || c.req.path.endsWith("/auth/session")) {
+  if (
+    c.req.path === "/auth/session" ||
+    c.req.path.endsWith("/auth/session") ||
+    c.req.path.endsWith("/billing/webhook") ||
+    c.req.path.endsWith("/billing/return")
+  ) {
     await next();
     return;
   }
@@ -283,6 +292,53 @@ v1.post("/billing/start-trial", async (c) => {
   return c.json(await startTrial(c.get("user"), parsed.data.plan));
 });
 
+v1.post("/billing/checkout", async (c) => {
+  const parsed = startTrialSchema.safeParse(await readBody(c));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  try {
+    return c.json(await createCheckout(c.get("user"), parsed.data.plan));
+  } catch (error) {
+    if (error instanceof CheckoutError) {
+      return c.json({ error: error.message }, 422);
+    }
+    return c.json({ error: "Checkout unavailable" }, 502);
+  }
+});
+
+v1.post("/billing/portal", async (c) => {
+  try {
+    return c.json(await createPortal(c.get("user")));
+  } catch {
+    return c.json({ error: "Portal unavailable" }, 502);
+  }
+});
+
+v1.post("/billing/webhook", async (c) => {
+  const rawBody = await c.req.text();
+  const result = await handleDodoWebhook({
+    rawBody,
+    headers: {
+      "webhook-id": c.req.header("webhook-id") ?? "",
+      "webhook-signature": c.req.header("webhook-signature") ?? "",
+      "webhook-timestamp": c.req.header("webhook-timestamp") ?? "",
+    },
+  });
+  if (!result.ok) {
+    return c.json({ error: result.error }, result.status as 400);
+  }
+  return c.json({ received: true, duplicate: Boolean(result.duplicate) });
+});
+
+v1.get("/billing/return", (c) => {
+  const raw = c.req.query("status") ?? "returned";
+  const status = raw === "cancelled" ? "cancelled" : "returned";
+  return c.html(
+    `<!doctype html><html><body style="font-family:sans-serif;padding:24px"><p>Returning to Pelican…</p><script>location.replace("pelican://billing/return?status=${status}")</script><a href="pelican://billing/return?status=${status}">Open Pelican</a></body></html>`,
+  );
+});
+
 v1.post("/meal-plan/generate", async (c) => {
   const parsed = generateMealPlanSchema.safeParse(await readBody(c));
   if (!parsed.success) {
@@ -316,6 +372,9 @@ v1.onError((error, c) => {
   }
   if (status === 402) {
     return c.json({ error: "Upgrade required" }, 402);
+  }
+  if (status === 409) {
+    return c.json({ error: "Use checkout" }, 409);
   }
   return c.json({ error: "Request failed" }, 500);
 });

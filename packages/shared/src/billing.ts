@@ -40,7 +40,7 @@ export type PlanConfig = {
 };
 
 export const TRIAL_CONFIG = {
-  priceInr: 4,
+  priceInr: 5,
   days: 3,
   convertsToSelectedPlan: true,
 } as const;

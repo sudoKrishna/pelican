@@ -13,7 +13,7 @@ import {
   planById,
   type PlanId,
 } from "@pelican/shared";
-import { startTrialRemote } from "../api";
+import { startPlanCheckout } from "../billing";
 import { useEntitlement } from "../entitlement";
 import { hapticLight, hapticSelection, hapticSuccess } from "../haptics";
 import { springTo, useAnimatedValue } from "../motion";
@@ -29,6 +29,8 @@ export function PaywallScreen({
   const entitlement = useEntitlement();
   const [selected, setSelected] = useState<PlanId>("pro");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const scale = useAnimatedValue(1);
   const plan = useMemo(() => planById(selected), [selected]);
 
@@ -37,16 +39,31 @@ export function PaywallScreen({
       return;
     }
     setBusy(true);
+    setConfirming(true);
+    setNote(null);
     void hapticSuccess();
     try {
-      const remote = await startTrialRemote(selected);
-      await entitlement.setLocalPlan(selected, "trial");
-      if (remote) {
+      const result = await startPlanCheckout(selected);
+      if (result.ok) {
         await entitlement.refresh();
+        onDone();
+        return;
       }
-      onDone();
+      if (result.offline) {
+        setNote("Checkout is unavailable. Continuing with local access for now.");
+        await entitlement.setLocalPlan(selected, "trial");
+        onDone();
+        return;
+      }
+      setNote(
+        result.message ??
+          "Checkout could not start. Try another plan, or try again in a moment.",
+      );
+    } catch {
+      setNote("Checkout could not start. Try another plan, or try again in a moment.");
     } finally {
       setBusy(false);
+      setConfirming(false);
     }
   }
 
@@ -104,15 +121,25 @@ export function PaywallScreen({
             }}
           >
             <Text style={styles.ctaLabel}>
-              {busy ? "Starting trial…" : `Start 3-day trial for ₹${TRIAL_CONFIG.priceInr}`}
+              {confirming
+                ? "Confirming payment…"
+                : busy
+                  ? "Starting trial…"
+                  : `Start 3-day trial for ₹${TRIAL_CONFIG.priceInr}`}
             </Text>
           </Pressable>
         </Animated.View>
         <Text style={styles.fine}>
           then ₹{plan.priceInr}/month, cancel anytime
         </Text>
+        {note ? <Text style={styles.fine}>{note}</Text> : null}
         <View style={styles.links}>
-          <Pressable onPress={() => void hapticLight()}>
+          <Pressable
+            onPress={() => {
+              void hapticLight();
+              void entitlement.refresh();
+            }}
+          >
             <Text style={styles.link}>Restore</Text>
           </Pressable>
           <Pressable onPress={() => void hapticLight()}>
