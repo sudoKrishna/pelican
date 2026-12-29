@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Animated, PanResponder, StyleSheet, View } from "react-native";
 import Svg, { Ellipse, Path } from "react-native-svg";
 import {
@@ -32,6 +32,18 @@ export function ConcernFace({
   const scale = useAnimatedValue(1);
   const pinchStart = useRef(1);
   const scaleRef = useRef(1);
+  const pulse = useAnimatedValue(0.4);
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.35, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
 
   const responder = useMemo(
     () =>
@@ -139,7 +151,7 @@ export function ConcernFace({
             const size = severitySize(concern.severity) * (1 - heal * 0.55);
             const key = `${concern.type}:${concern.region}`;
             return (
-              <View
+              <Animated.View
                 key={key}
                 onStartShouldSetResponder={() => true}
                 onResponderRelease={() => focus(concern)}
@@ -151,8 +163,9 @@ export function ConcernFace({
                     borderRadius: size / 2,
                     left: anchor.x * SIZE - size / 2,
                     top: anchor.y * SIZE - size / 2,
-                    opacity: 0.35 + (1 - heal) * 0.55,
+                    opacity: pulse,
                     borderWidth: selectedKey === key ? 2 : 0,
+                    transform: [{ scale: 1 - heal * 0.35 }],
                   },
                 ]}
               />

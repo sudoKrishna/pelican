@@ -36,6 +36,8 @@ export function ScanTab({
   const [concernsOpen, setConcernsOpen] = useState(false);
   const latest = scans[scans.length - 1] ?? answers.faceScan;
   const first = scans[0] ?? latest ?? null;
+  const previous = scans.length > 1 ? scans[scans.length - 2] : null;
+  const [seeAll, setSeeAll] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +79,18 @@ export function ScanTab({
   }
 
   if (concernsOpen && latest) {
-    return <ConcernMapScreen scan={latest} onClose={() => setConcernsOpen(false)} />;
+    return (
+      <ConcernMapScreen
+        scan={latest}
+        previous={previous}
+        onClose={() => setConcernsOpen(false)}
+        onRescan={() => {
+          setConcernsOpen(false);
+          setCapturing(true);
+          void persistCapturing(true);
+        }}
+      />
+    );
   }
 
   if (!latest) {
@@ -99,20 +112,17 @@ export function ScanTab({
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <Text style={styles.kicker}>Face & progress</Text>
-      <Text style={styles.title}>Scan</Text>
+      <Text style={styles.kicker}>Scan</Text>
+      <Text style={styles.title}>
+        {formatScore(latest.overall)} → {formatScore(latest.potential)}
+      </Text>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Guided front + side scan</Text>
-        <Text style={styles.cardCopy}>
-          Align in the frame, upload photos, or run a guided scan in Expo Go.
-        </Text>
-        {!entitlement.can("faceScan") ? (
-          <LockRow
-            label="Face scans need a plan"
-            onPress={() => onOpenPaywall?.()}
-          />
-        ) : (
+      {!entitlement.can("faceScan") ? (
+        <LockRow
+          label="Face scans need a plan"
+          onPress={() => onOpenPaywall?.()}
+        />
+      ) : (
         <Pressable
           style={styles.cta}
           onPress={() => {
@@ -122,37 +132,35 @@ export function ScanTab({
         >
           <Text style={styles.ctaLabel}>Start rescan</Text>
         </Pressable>
-        )}
-      </View>
+      )}
 
-      <View style={styles.scoreHead}>
-        <Text style={styles.section}>6-metric scorecard</Text>
-        <Text style={styles.overall}>
-          {formatScore(latest.overall)} → {formatScore(latest.potential)}
-        </Text>
-      </View>
-      <Text style={styles.shape}>
-        {FACE_SHAPE_LABELS[latest.faceShape]} face · {latest.bottleneckTitle}
-      </Text>
-      <ScoreBars scan={latest} />
-
-      <Pressable style={styles.cta} onPress={() => setConcernsOpen(true)}>
-        <Text style={styles.ctaLabel}>Open concern map</Text>
+      <Pressable style={styles.share} onPress={() => setConcernsOpen(true)}>
+        <Text style={styles.shareLabel}>Open concern map</Text>
       </Pressable>
 
-      <TrendChart scans={scans.length > 0 ? scans : [latest]} />
-
-      <View style={styles.compare}>
-        <Text style={styles.section}>Before / After</Text>
-        <View style={styles.compareRow}>
-          {first ? <ComparePane label="Before" scan={first} /> : null}
-          <ComparePane label="After" scan={latest} />
-        </View>
-      </View>
-
-      <Pressable style={styles.share} onPress={() => setShareOpen(true)}>
-        <Text style={styles.shareLabel}>Preview shareable scorecard</Text>
+      <Pressable onPress={() => setSeeAll((value) => !value)}>
+        <Text style={styles.shape}>{seeAll ? "Hide details" : "See all"}</Text>
       </Pressable>
+
+      {seeAll ? (
+        <>
+          <Text style={styles.shape}>
+            {FACE_SHAPE_LABELS[latest.faceShape]} face · {latest.bottleneckTitle}
+          </Text>
+          <ScoreBars scan={latest} />
+          <TrendChart scans={scans.length > 0 ? scans : [latest]} />
+          <View style={styles.compare}>
+            <Text style={styles.section}>Before / After</Text>
+            <View style={styles.compareRow}>
+              {first ? <ComparePane label="Before" scan={first} /> : null}
+              <ComparePane label="After" scan={latest} />
+            </View>
+          </View>
+          <Pressable style={styles.share} onPress={() => setShareOpen(true)}>
+            <Text style={styles.shareLabel}>Preview shareable scorecard</Text>
+          </Pressable>
+        </>
+      ) : null}
 
       <ShareScorecard
         visible={shareOpen}

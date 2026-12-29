@@ -240,10 +240,12 @@ async function deepseekVisionScore(input: {
   fallback: Omit<FaceScanRecord, "id" | "userId" | "createdAt">;
 }): Promise<Omit<FaceScanRecord, "id" | "userId" | "createdAt"> | null> {
   if (!deepseekApiKey()) {
+    console.info("[scan] concerns source=fallback reason=no-key");
     return null;
   }
   const photos = photoSources(input.payload);
   if (photos.length === 0) {
+    console.info("[scan] concerns source=none reason=no-photo");
     return null;
   }
 
@@ -288,9 +290,14 @@ async function deepseekVisionScore(input: {
 
   const parsed = visionScanSchema.safeParse(raw);
   if (!parsed.success) {
+    console.info("[scan] concerns source=fallback reason=invalid-json");
     return null;
   }
-  return applyVisionScores(input.fallback, parsed.data);
+  const scored = applyVisionScores(input.fallback, parsed.data);
+  console.info(
+    `[scan] concerns source=ai count=${scored?.concerns.length ?? 0}`,
+  );
+  return scored;
 }
 
 async function legacyVisionScore(input: {

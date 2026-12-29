@@ -6,9 +6,9 @@ import { Glyph } from "./Glyph";
 export type AppTab = "today" | "scan" | "protocol" | "coach";
 
 const TABS: { id: AppTab; label: string; icon: string }[] = [
-  { id: "today", label: "Today", icon: "sun" },
+  { id: "today", label: "Home", icon: "home" },
   { id: "scan", label: "Scan", icon: "aperture" },
-  { id: "protocol", label: "Protocol", icon: "clock" },
+  { id: "protocol", label: "Routine", icon: "check-circle" },
   { id: "coach", label: "Coach", icon: "message-circle" },
 ];
 

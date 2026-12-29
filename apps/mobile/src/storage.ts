@@ -16,6 +16,8 @@ const UI_KEY = "pelican.ui.v1";
 const API_SESSION_KEY = "pelican.apiSession.v1";
 const BILLING_KEY = "pelican.billing.v1";
 const PROTOCOL_EXTRAS_KEY = "pelican.protocolExtras.v1";
+const COACHMARK_KEY = "pelican.coachmarks.v1";
+const CONCERN_HINT_KEY = "pelican.concernHint.v1";
 
 export type ProtocolExtra = {
   id: string;
@@ -479,6 +481,38 @@ export async function readProtocolExtras(): Promise<ProtocolExtra[]> {
     return Array.isArray(parsed) ? (parsed as ProtocolExtra[]) : [];
   } catch {
     return [];
+  }
+}
+
+export async function readCoachMarksDone(): Promise<boolean> {
+  try {
+    return (await storageGetItem(COACHMARK_KEY)) === "done";
+  } catch {
+    return false;
+  }
+}
+
+export async function writeCoachMarksDone(): Promise<void> {
+  try {
+    await storageSetItem(COACHMARK_KEY, "done");
+  } catch {
+    // Coach marks can show again if persistence fails.
+  }
+}
+
+export async function readConcernHintSeen(): Promise<boolean> {
+  try {
+    return (await storageGetItem(CONCERN_HINT_KEY)) === "seen";
+  } catch {
+    return false;
+  }
+}
+
+export async function writeConcernHintSeen(): Promise<void> {
+  try {
+    await storageSetItem(CONCERN_HINT_KEY, "seen");
+  } catch {
+    // Hint can show again if persistence fails.
   }
 }
 

@@ -18,7 +18,6 @@ import {
   type OnboardingAnswers,
 } from "@pelican/shared";
 import { askCoachRemote } from "../api";
-import { openManageSubscription } from "../billing";
 import { LockRow } from "../components/LockRow";
 import { useEntitlement } from "../entitlement";
 import { hapticLight } from "../haptics";
@@ -39,7 +38,7 @@ export function CoachTab({
   scan,
   messages,
   onMessages,
-  onReplay,
+  onReplay: _onReplay,
   onOpenPaywall,
 }: {
   answers: OnboardingAnswers;
@@ -144,32 +143,7 @@ export function CoachTab({
           </View>
         ) : null}
 
-        <View style={styles.profile}>
-          <Text style={styles.section}>Profile & settings</Text>
-          <Text style={styles.profileLine}>{plan.headline}</Text>
-          <Text style={styles.profileMeta}>
-            {plan.dailyCalories} kcal · {plan.proteinGrams}g protein · BMR {plan.bmr} · TDEE{" "}
-            {plan.tdee}
-          </Text>
-          <Text style={styles.profileMeta}>
-            Skin {answers.skinType ?? "unset"} · {answers.skinConcern ?? "no concern"} · sleep{" "}
-            {answers.sleepBand ?? "unset"}
-          </Text>
-          <Pressable style={styles.replay} onPress={onOpenPaywall}>
-            <Text style={styles.replayLabel}>Plans</Text>
-          </Pressable>
-          <Pressable
-            style={styles.replay}
-            onPress={() => {
-              void openManageSubscription();
-            }}
-          >
-            <Text style={styles.replayLabel}>Manage subscription</Text>
-          </Pressable>
-          <Pressable style={styles.replay} onPress={onReplay}>
-            <Text style={styles.replayLabel}>Replay onboarding</Text>
-          </Pressable>
-        </View>
+        {null}
       </ScrollView>
       <View style={styles.composer}>
         <TextInput
