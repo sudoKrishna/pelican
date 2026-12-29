@@ -13,6 +13,8 @@ const SCANS_KEY = "pelican.scans.v1";
 const COACH_KEY = "pelican.coach.v1";
 const SCAN_DRAFT_KEY = "pelican.scanDraft.v1";
 const UI_KEY = "pelican.ui.v1";
+const API_SESSION_KEY = "pelican.apiSession.v1";
+const BILLING_KEY = "pelican.billing.v1";
 
 const memoryStore = new Map<string, string>();
 let nativeStorageUnavailable = false;
@@ -298,6 +300,8 @@ export async function resetOnboardingState(
       storageRemoveItem(COACH_KEY),
       storageRemoveItem(SCAN_DRAFT_KEY),
       storageRemoveItem(UI_KEY),
+      storageRemoveItem(API_SESSION_KEY),
+      storageRemoveItem(BILLING_KEY),
     ]);
   } catch {
     // Still return the reset state so replay can continue.
@@ -383,6 +387,69 @@ export async function readCoachMessages(): Promise<CoachMessage[]> {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+export type ApiSession = {
+  userId: string;
+  token: string;
+  email: string;
+};
+
+export async function readApiSession(): Promise<ApiSession | null> {
+  try {
+    const raw = await storageGetItem(API_SESSION_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as Partial<ApiSession>;
+    if (
+      typeof parsed.userId === "string" &&
+      typeof parsed.token === "string" &&
+      typeof parsed.email === "string"
+    ) {
+      return { userId: parsed.userId, token: parsed.token, email: parsed.email };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeApiSession(session: ApiSession) {
+  try {
+    await storageSetItem(API_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // Session persistence is best-effort.
+  }
+}
+
+export type LocalBilling = {
+  plan: "plus" | "pro" | "premium" | null;
+  status: "trial" | "active" | "expired" | "none";
+};
+
+export async function readLocalBilling(): Promise<LocalBilling> {
+  try {
+    const raw = await storageGetItem(BILLING_KEY);
+    if (!raw) {
+      return { plan: null, status: "none" };
+    }
+    const parsed = JSON.parse(raw) as LocalBilling;
+    return {
+      plan: parsed.plan ?? null,
+      status: parsed.status ?? "none",
+    };
+  } catch {
+    return { plan: null, status: "none" };
+  }
+}
+
+export async function writeLocalBilling(billing: LocalBilling) {
+  try {
+    await storageSetItem(BILLING_KEY, JSON.stringify(billing));
+  } catch {
+    // Billing persistence is best-effort.
   }
 }
 

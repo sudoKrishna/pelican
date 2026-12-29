@@ -18,6 +18,8 @@ import {
   type OnboardingAnswers,
 } from "@pelican/shared";
 import { askCoachRemote } from "../api";
+import { LockRow } from "../components/LockRow";
+import { useEntitlement } from "../entitlement";
 import { hapticLight } from "../haptics";
 import { coachReply } from "../protocol";
 import type { CoachMessage } from "../storage";
@@ -37,6 +39,7 @@ export function CoachTab({
   messages,
   onMessages,
   onReplay,
+  onOpenPaywall,
 }: {
   answers: OnboardingAnswers;
   plan: CustomPlan;
@@ -44,7 +47,9 @@ export function CoachTab({
   messages: CoachMessage[];
   onMessages: (messages: CoachMessage[]) => void;
   onReplay: () => void;
+  onOpenPaywall: () => void;
 }) {
+  const entitlement = useEntitlement();
   const [draft, setDraft] = useState("");
   const seq = useRef(0);
   const notes = scan ? groomingNotes(scan.faceShape) : null;
@@ -63,6 +68,10 @@ export function CoachTab({
       text: trimmed,
       createdAt: stamp,
     };
+    if (!entitlement.can("coach")) {
+      onOpenPaywall();
+      return;
+    }
     const remote = await askCoachRemote({
       message: trimmed,
       answers,
@@ -87,6 +96,9 @@ export function CoachTab({
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.kicker}>Looks coach</Text>
         <Text style={styles.title}>Coach</Text>
+        {!entitlement.can("coach") ? (
+          <LockRow label="Looks Coach is on Pro" onPress={onOpenPaywall} />
+        ) : null}
         {scan ? (
           <Text style={styles.context}>
             {formatScore(scan.overall)} overall · {FACE_SHAPE_LABELS[scan.faceShape]} ·{" "}
@@ -142,6 +154,9 @@ export function CoachTab({
             Skin {answers.skinType ?? "unset"} · {answers.skinConcern ?? "no concern"} · sleep{" "}
             {answers.sleepBand ?? "unset"}
           </Text>
+          <Pressable style={styles.replay} onPress={onOpenPaywall}>
+            <Text style={styles.replayLabel}>Plans</Text>
+          </Pressable>
           <Pressable style={styles.replay} onPress={onReplay}>
             <Text style={styles.replayLabel}>Replay onboarding</Text>
           </Pressable>

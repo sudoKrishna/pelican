@@ -10,6 +10,7 @@ import {
   waterBandFromLiters,
   DRILL_CATALOG,
   DEFAULT_ONBOARDING_ANSWERS,
+  type AnalyzeMealInput,
   type CompleteDrillInput,
   type CreateMealInput,
   type CreateProtocolItemInput,
@@ -25,9 +26,16 @@ import {
   type TimeOfDay,
   type TodayDashboard,
   type ToggleProtocolInput,
+  type MealAnalysis,
   type UserProfile,
 } from "@pelican/shared";
 import { generateCoachReply } from "./coach.js";
+import {
+  analyzeMealPhoto,
+  hasCompleteMacros,
+  mealInputFromAnalysis,
+  scaleMealAnalysis,
+} from "./meals-ai.js";
 import {
   createCoachMessage,
   createDrill,
@@ -485,30 +493,99 @@ export async function getMeals(user: StoredUser, date?: string) {
   return listMeals(user.id, date);
 }
 
+export async function analyzeUserMeal(
+  user: StoredUser,
+  payload: AnalyzeMealInput,
+): Promise<MealAnalysis> {
+  const date = todayIso();
+  const current = await ensureDebloat(user, date);
+  return analyzeMealPhoto({
+    user: publicUser(user),
+    payload,
+    consumedCalories: current.calories,
+    consumedProtein: current.proteinGrams,
+  });
+}
+
+async function resolveMealMacros(
+  user: StoredUser,
+  input: CreateMealInput,
+): Promise<{
+  name: string;
+  calories: number;
+  proteinGrams: number;
+  carbGrams: number;
+  fatGrams: number;
+  sodiumMg: number;
+  analysis: MealAnalysis | null;
+}> {
+  const wantsAi = Boolean(input.photoBase64 || input.photoUrl || input.description);
+  if (wantsAi) {
+    const analysis = await analyzeUserMeal(user, {
+      photoBase64: input.photoBase64,
+      photoUrl: input.photoUrl,
+      description: input.description ?? input.name,
+      diet: input.diet,
+    });
+    const scaled = scaleMealAnalysis(analysis, input.portionMultiplier ?? 1);
+    if (scaled.scoringMode === "vision" || !hasCompleteMacros(input)) {
+      const resolved = mealInputFromAnalysis(scaled, {
+        name: input.name,
+        date: input.date,
+      });
+      return { ...resolved, analysis: scaled };
+    }
+  }
+
+  if (!hasCompleteMacros(input)) {
+    const fallback = await analyzeUserMeal(user, {
+      description: input.description ?? input.name ?? "Meal",
+      diet: input.diet,
+    });
+    const scaled = scaleMealAnalysis(fallback, input.portionMultiplier ?? 1);
+    return {
+      ...mealInputFromAnalysis(scaled, { name: input.name, date: input.date }),
+      analysis: scaled,
+    };
+  }
+
+  const factor = input.portionMultiplier ?? 1;
+  return {
+    name: input.name ?? input.description ?? "Meal",
+    calories: Math.round((input.calories ?? 0) * factor),
+    proteinGrams: Math.round((input.proteinGrams ?? 0) * factor * 10) / 10,
+    carbGrams: Math.round((input.carbGrams ?? 0) * factor * 10) / 10,
+    fatGrams: Math.round((input.fatGrams ?? 0) * factor * 10) / 10,
+    sodiumMg: Math.round((input.sodiumMg ?? 0) * factor),
+    analysis: null,
+  };
+}
+
 export async function logMeal(user: StoredUser, input: CreateMealInput) {
   const date = input.date ?? todayIso();
+  const resolved = await resolveMealMacros(user, input);
   const risk = computeMealBloatRisk({
-    sodiumMg: input.sodiumMg,
-    calories: input.calories,
+    sodiumMg: resolved.sodiumMg,
+    calories: resolved.calories,
   });
   const meal = await createMeal({
     userId: user.id,
-    name: input.name,
-    calories: input.calories,
-    proteinGrams: input.proteinGrams,
-    carbGrams: input.carbGrams,
-    fatGrams: input.fatGrams,
-    sodiumMg: input.sodiumMg,
-    bloatRisk: risk.risk,
-    bloatScore: risk.score,
-    bloatTip: risk.tip,
+    name: resolved.name,
+    calories: resolved.calories,
+    proteinGrams: resolved.proteinGrams,
+    carbGrams: resolved.carbGrams,
+    fatGrams: resolved.fatGrams,
+    sodiumMg: resolved.sodiumMg,
+    bloatRisk: resolved.analysis?.bloatRisk ?? risk.risk,
+    bloatScore: resolved.analysis?.bloatScore ?? risk.score,
+    bloatTip: resolved.analysis?.bloatTip ?? risk.tip,
     date,
   });
 
   const current = await ensureDebloat(user, date);
-  const sodiumMg = current.sodiumMg + input.sodiumMg;
-  const calories = current.calories + input.calories;
-  const proteinGrams = current.proteinGrams + input.proteinGrams;
+  const sodiumMg = current.sodiumMg + resolved.sodiumMg;
+  const calories = current.calories + resolved.calories;
+  const proteinGrams = current.proteinGrams + resolved.proteinGrams;
   const computed = computeDebloatStatus({
     hydrationLiters: current.hydrationLiters,
     hydrationTargetLiters: current.hydrationTargetLiters,
@@ -525,7 +602,11 @@ export async function logMeal(user: StoredUser, input: CreateMealInput) {
     debloatStatus: computed.status,
   });
 
-  return { meal, debloat: await ensureDebloat(user, date) };
+  return {
+    meal,
+    debloat: await ensureDebloat(user, date),
+    analysis: resolved.analysis,
+  };
 }
 
 export async function getCoachHistory(user: StoredUser) {
@@ -534,10 +615,11 @@ export async function getCoachHistory(user: StoredUser) {
 
 export async function postCoachMessage(user: StoredUser, content: string) {
   const date = todayIso();
-  const [scans, protocol, debloat] = await Promise.all([
+  const [scans, protocol, debloat, history] = await Promise.all([
     listScans(user.id),
     checklistFor(user.id, date),
     ensureDebloat(user, date),
+    listCoachMessages(user.id),
   ]);
   const userMessage = await createCoachMessage({
     userId: user.id,
@@ -549,6 +631,7 @@ export async function postCoachMessage(user: StoredUser, content: string) {
     scan: scans[0] ?? null,
     debloat,
     protocol,
+    history,
   });
   const assistant = await createCoachMessage({
     userId: user.id,

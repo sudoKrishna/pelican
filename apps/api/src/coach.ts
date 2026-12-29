@@ -3,17 +3,20 @@ import {
   METRIC_LABELS,
   formatScore,
   groomingNotes,
+  type CoachMessageRecord,
   type DebloatToday,
   type FaceScanRecord,
   type ProtocolChecklistItem,
   type UserProfile,
 } from "@pelican/shared";
+import { deepseekApiKey, deepseekChat } from "./deepseek.js";
 
 export type CoachContext = {
   profile: UserProfile;
   scan: FaceScanRecord | null;
   debloat: DebloatToday | null;
   protocol: ProtocolChecklistItem[];
+  history?: CoachMessageRecord[];
 };
 
 function ruleBasedReply(message: string, context: CoachContext): string {
@@ -55,6 +58,46 @@ function ruleBasedReply(message: string, context: CoachContext): string {
   return `I can coach from your profile even before a rescan. Stay near ${calories ?? 2000} kcal and ${protein ?? 140}g protein, drink toward 3.0L, and keep the morning stack short.`;
 }
 
+function coachSystemPrompt(context: CoachContext): string {
+  const scan = context.scan;
+  return [
+    "You are Pelican's looks coach. Be concise, practical, constructive, and non-shaming.",
+    "Never comment on ethnicity, race, or caste. Do not invent medical diagnoses.",
+    `Profile: sex ${context.profile.sex ?? "unspecified"}, goal ${context.profile.goal ?? "unspecified"}, skin ${context.profile.skinType ?? "unknown"} / ${context.profile.skinConcern ?? "none"}, face shape ${context.profile.faceShape ?? scan?.faceShape ?? "unknown"}.`,
+    `Plan: ${context.profile.dailyCalories ?? "unknown"} kcal, protein ${context.profile.proteinGrams ?? "unknown"}g, carbs ${context.profile.carbGrams ?? "unknown"}g, fat ${context.profile.fatGrams ?? "unknown"}g.`,
+    scan
+      ? `Latest scan overall ${scan.overallScore} potential ${scan.potentialScore}. Jawline ${scan.jawline}, skin ${scan.skin}, symmetry ${scan.symmetry}, eyes ${scan.eyes}, hair ${scan.hair}, harmony ${scan.harmony}. Bottleneck: ${scan.topBottleneck.title}. ${scan.topBottleneck.advice}`
+      : "No face scan yet.",
+    context.debloat
+      ? `Today debloat: ${context.debloat.status}, water ${context.debloat.hydrationLiters}/${context.debloat.hydrationTargetLiters}L, sodium ${context.debloat.sodiumMg}mg, calories ${context.debloat.calories}, protein ${context.debloat.proteinGrams}g.`
+      : "No debloat log yet.",
+    `Open protocol items: ${context.protocol.filter((item) => !item.completed).map((item) => item.title).join(", ") || "none"}.`,
+  ].join(" ");
+}
+
+async function deepseekReply(
+  message: string,
+  context: CoachContext,
+): Promise<string | null> {
+  if (!deepseekApiKey()) {
+    return null;
+  }
+  const history = (context.history ?? []).slice(-8).map((item) => ({
+    role: item.role,
+    content: item.content,
+  }));
+  return deepseekChat({
+    timeoutMs: 15_000,
+    temperature: 0.4,
+    maxTokens: 700,
+    messages: [
+      { role: "system", content: coachSystemPrompt(context) },
+      ...history,
+      { role: "user", content: message },
+    ],
+  });
+}
+
 async function llmReply(message: string, context: CoachContext): Promise<string | null> {
   const openai = process.env.OPENAI_API_KEY;
   const xai = process.env.XAI_API_KEY;
@@ -67,18 +110,6 @@ async function llmReply(message: string, context: CoachContext): Promise<string 
     ? "https://api.openai.com/v1/chat/completions"
     : "https://api.x.ai/v1/chat/completions";
   const model = openai ? "gpt-4o-mini" : "grok-2-latest";
-  const scan = context.scan;
-  const system = [
-    "You are Pelican's looks coach. Be concise, practical, and specific.",
-    `Profile: sex ${context.profile.sex ?? "unspecified"}, goal ${context.profile.goal ?? "unspecified"}, skin ${context.profile.skinType ?? "unknown"} / ${context.profile.skinConcern ?? "none"}, face shape ${context.profile.faceShape ?? scan?.faceShape ?? "unknown"}.`,
-    scan
-      ? `Latest scan overall ${scan.overallScore} potential ${scan.potentialScore}. Bottleneck: ${scan.topBottleneck.title}. ${scan.topBottleneck.advice}`
-      : "No face scan yet.",
-    context.debloat
-      ? `Today debloat: ${context.debloat.status}, water ${context.debloat.hydrationLiters}/${context.debloat.hydrationTargetLiters}L, sodium ${context.debloat.sodiumMg}mg.`
-      : "No debloat log yet.",
-    `Open protocol items: ${context.protocol.filter((item) => !item.completed).map((item) => item.title).join(", ") || "none"}.`,
-  ].join(" ");
 
   try {
     const controller = new AbortController();
@@ -94,7 +125,7 @@ async function llmReply(message: string, context: CoachContext): Promise<string 
         model,
         temperature: 0.4,
         messages: [
-          { role: "system", content: system },
+          { role: "system", content: coachSystemPrompt(context) },
           { role: "user", content: message },
         ],
       }),
@@ -117,7 +148,11 @@ export async function generateCoachReply(
   message: string,
   context: CoachContext,
 ): Promise<string> {
-  return (await llmReply(message, context)) ?? ruleBasedReply(message, context);
+  return (
+    (await deepseekReply(message, context)) ??
+    (await llmReply(message, context)) ??
+    ruleBasedReply(message, context)
+  );
 }
 
 export function generateLegacyCoachReply(input: {

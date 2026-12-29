@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   FACE_SHAPE_LABELS,
   formatScore,
@@ -8,6 +8,12 @@ import {
   type FaceScanResult,
   type OnboardingAnswers,
 } from "@pelican/shared";
+import {
+  fetchProtocolRemote,
+  logHydrationRemote,
+  pingApi,
+  toggleProtocolRemote,
+} from "../api";
 import { DrillTimer } from "../components/DrillTimer";
 import { TabBar, type AppTab } from "../components/TabBar";
 import { hapticLight, hapticSuccess } from "../haptics";
@@ -34,6 +40,9 @@ import {
 } from "../storage";
 import { editorial } from "../theme";
 import { CoachTab } from "./CoachTab";
+import { MealPlanScreen } from "./MealPlanScreen";
+import { MealSnapSheet } from "./MealSnapSheet";
+import { PaywallScreen } from "./PaywallScreen";
 import { ProtocolTab } from "./ProtocolTab";
 import { ScanTab } from "./ScanTab";
 import { TodayTab } from "./TodayTab";
@@ -56,6 +65,11 @@ export function DashboardScreen({
   const [scans, setScans] = useState<FaceScanResult[]>([]);
   const [messages, setMessages] = useState<CoachMessage[]>([]);
   const [drill, setDrill] = useState<Drill | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [overlay, setOverlay] = useState<"meal-plan" | "snap" | "paywall" | null>(
+    null,
+  );
+  const [protocolIds, setProtocolIds] = useState<Record<string, string>>({});
   const scan = scans[scans.length - 1] ?? ensureScan(answers);
   const checklist = useMemo(() => buildDailyChecklist(answers), [answers]);
 
@@ -63,14 +77,27 @@ export function DashboardScreen({
     let cancelled = false;
     async function load() {
       try {
-        const [nextDaily, history, coach, ui] = await Promise.all([
+        const [nextDaily, history, coach, ui, online] = await Promise.all([
           readDailyState(),
           readScanHistory(),
           readCoachMessages(),
           readDashboardUiState(),
+          pingApi(),
         ]);
         if (cancelled) {
           return;
+        }
+        setOffline(!online);
+        const remoteProtocol = online ? await fetchProtocolRemote() : null;
+        if (remoteProtocol) {
+          const map: Record<string, string> = {};
+          for (const item of checklist) {
+            const match = remoteProtocol.find((remote) => remote.title === item.title);
+            if (match) {
+              map[item.id] = match.id;
+            }
+          }
+          setProtocolIds(map);
         }
         const seeded =
           history.length > 0 ? history : [ensureScan(answers)];
@@ -106,6 +133,7 @@ export function DashboardScreen({
           const seeded = [ensureScan(answers)];
           setDaily(emptyDailyState());
           setScans(seeded);
+          setOffline(true);
         }
       }
     }
@@ -113,7 +141,7 @@ export function DashboardScreen({
     return () => {
       cancelled = true;
     };
-  }, [answers, plan.dailyCalories, plan.proteinGrams]);
+  }, [answers, checklist, plan.dailyCalories, plan.proteinGrams]);
 
   async function persistDaily(next: DailyState) {
     const today = todayKey();
@@ -143,6 +171,13 @@ export function DashboardScreen({
       ...daily,
       checklist: { ...daily.checklist, [id]: checked },
     });
+    const remoteId = protocolIds[id];
+    if (remoteId) {
+      const ok = await toggleProtocolRemote(remoteId, checked);
+      if (!ok) {
+        setOffline(true);
+      }
+    }
   }
 
   async function markDrill(nextDrill: Drill) {
@@ -155,12 +190,71 @@ export function DashboardScreen({
     });
   }
 
+  function logMealLocal(meal: {
+    label: string;
+    calories: number;
+    protein: number;
+    sodiumMg: number;
+  }) {
+    if (!daily) {
+      return;
+    }
+    void persistDaily({
+      ...daily,
+      calories: daily.calories + meal.calories,
+      protein: daily.protein + meal.protein,
+      sodiumMg: daily.sodiumMg + meal.sodiumMg,
+      meals: [
+        ...daily.meals,
+        {
+          id: `meal-${daily.meals.length + 1}`,
+          label: meal.label,
+          calories: meal.calories,
+          protein: meal.protein,
+          sodiumMg: meal.sodiumMg,
+          loggedAt: new Date().toISOString(),
+        },
+      ],
+    });
+  }
+
   if (!daily) {
     return <View style={styles.root} />;
   }
 
+  if (overlay === "paywall") {
+    return <PaywallScreen onDone={() => setOverlay(null)} onClose={() => setOverlay(null)} />;
+  }
+  if (overlay === "meal-plan") {
+    return (
+      <MealPlanScreen
+        answers={answers}
+        plan={plan}
+        onClose={() => setOverlay(null)}
+        onOpenPaywall={() => setOverlay("paywall")}
+        onLogged={(meal) => {
+          logMealLocal(meal);
+          setOverlay(null);
+        }}
+      />
+    );
+  }
+  if (overlay === "snap") {
+    return (
+      <MealSnapSheet
+        diet={answers.diet}
+        onClose={() => setOverlay(null)}
+        onLogged={(meal) => {
+          logMealLocal(meal);
+          setOverlay(null);
+        }}
+      />
+    );
+  }
+
   return (
     <View style={styles.root}>
+      {offline ? <Text style={styles.offline}>Offline · using saved data</Text> : null}
       <View style={styles.body}>
         {tab === "today" ? (
           <TodayTab
@@ -172,26 +266,17 @@ export function DashboardScreen({
             onAddWater={() => {
               void hapticLight();
               void persistDaily({ ...daily, waterMl: daily.waterMl + 250 });
+              void logHydrationRemote(0.25).then((ok) => {
+                if (!ok) setOffline(true);
+              });
             }}
             onLogMeal={() => {
               void hapticLight();
-              const meal = {
-                id: `meal-${daily.meals.length + 1}`,
-                label: "Debloat plate",
-                calories: 420,
-                protein: 32,
-                sodiumMg: 480,
-                loggedAt: new Date().toISOString(),
-              };
-              void persistDaily({
-                ...daily,
-                calories: daily.calories + meal.calories,
-                protein: daily.protein + meal.protein,
-                sodiumMg: daily.sodiumMg + meal.sodiumMg,
-                meals: [...daily.meals, meal],
-              });
+              setOverlay("snap");
             }}
             onOpenScan={() => setTab("scan")}
+            onOpenPlan={() => setOverlay("meal-plan")}
+            onOpenPaywall={() => setOverlay("paywall")}
             onStartDrill={(id: DrillId) => {
               setDrill(DRILLS.find((item) => item.id === id) ?? null);
             }}
@@ -201,6 +286,7 @@ export function DashboardScreen({
           <ScanTab
             answers={answers}
             scans={scans}
+            onOpenPaywall={() => setOverlay("paywall")}
             onScan={(next) => {
               void appendScan(next).then(setScans);
             }}
@@ -225,6 +311,7 @@ export function DashboardScreen({
               void writeCoachMessages(next);
             }}
             onReplay={onReplay}
+            onOpenPaywall={() => setOverlay("paywall")}
           />
         ) : null}
       </View>
@@ -253,4 +340,10 @@ export function DashboardScreen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: editorial.canvas },
   body: { flex: 1 },
+  offline: {
+    textAlign: "center",
+    fontSize: 12,
+    color: editorial.muted,
+    paddingTop: 6,
+  },
 });
