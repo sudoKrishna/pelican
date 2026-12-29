@@ -194,7 +194,10 @@ export function estimateMealLocal(input: {
   diet?: Diet | null;
 }): MealAnalysis {
   const seed = hashUnit(input.photoUri ?? "sample-plate");
-  const plate = plateForDiet(input.diet, seed);
+  const plate =
+    input.photoUri === "sample-plate"
+      ? plateForDiet(input.diet === "vegan" ? "vegan" : "vegetarian", 0.1)
+      : plateForDiet(input.diet, seed);
   const sodiumMg = Math.round(420 + seed * 380);
   const calories = Math.round(
     plate.items.reduce((sum, item) => sum + item.calories, 0),

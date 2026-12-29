@@ -138,13 +138,16 @@ function MetricBar({
     }).start();
   }, [delay, progress, reduceMotion]);
 
-  const translateX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-(trackWidth * target) / 2, 0],
-  });
   const scaleX = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0.001, target],
+  });
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [
+      -trackWidth / 2,
+      -(trackWidth * (1 - target)) / 2,
+    ],
   });
 
   return (

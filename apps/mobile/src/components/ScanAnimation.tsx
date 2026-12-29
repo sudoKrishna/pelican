@@ -35,7 +35,7 @@ export const SCAN_STEP_MS = 1100;
 export const SCAN_MIN_MS = SCAN_STEP_MS * 4;
 
 const MEAL_BOXES = [
-  { top: "18%", left: "12%", width: "38%", height: "28%", label: "Item" },
+  { top: "18%", left: "12%", width: "38%", height: "28%", label: "Food" },
   { top: "22%", left: "54%", width: "32%", height: "26%", label: "Side" },
   { top: "54%", left: "22%", width: "52%", height: "28%", label: "Plate" },
 ] as const;
