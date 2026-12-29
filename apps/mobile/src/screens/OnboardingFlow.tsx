@@ -49,7 +49,7 @@ import { CommitHold } from "../components/CommitHold";
 import { ComparisonBars } from "../components/ComparisonBars";
 import { ContinueButton } from "../components/ContinueButton";
 import { CheckMark, Glyph } from "../components/Glyph";
-import { GoalSpeedSlider } from "../components/GoalSpeedSlider";
+import { GoalSpeedSlider, snapGoalSpeed } from "../components/GoalSpeedSlider";
 import { LanguageSheet } from "../components/LanguageSheet";
 import { OptionCard } from "../components/OptionCard";
 import { PhoneMockup } from "../components/PhoneMockup";
@@ -1014,10 +1014,15 @@ function SpeedScreen({
 }) {
   const min = 0.1;
   const max = answers.goal === "gain" ? 0.6 : 1.0;
-  const pace = Math.min(max, Math.max(min, answers.paceKgPerWeek));
-  const displayPace =
-    answers.weightUnit === "lbs" ? round1(kgToLbs(pace)) : round1(pace);
+  const committed = Math.min(max, Math.max(min, answers.paceKgPerWeek));
   const unit = answers.weightUnit;
+  const [livePace, setLivePace] = useState(committed);
+  const [dragging, setDragging] = useState(false);
+  const pace = dragging ? livePace : committed;
+  const displayPace = unit === "lbs" ? kgToLbs(pace) : pace;
+  const paceDigits = dragging
+    ? displayPace.toFixed(2)
+    : round1(displayPace).toFixed(1);
   const sex = answers.sex ?? "female";
   const workouts = answers.workouts ?? "3-5";
   const age = ageFromBirthDate(answers.birthDate);
@@ -1045,54 +1050,74 @@ function SpeedScreen({
       ? `${months} ${months === 1 ? "month" : "months"}`
       : `${Math.max(7, Math.round(months * 30))} days`;
 
+  function commitPace(paceKgPerWeek: number) {
+    const snapped = snapGoalSpeed(paceKgPerWeek, unit, min, max);
+    setLivePace(snapped);
+    onChange({ paceKgPerWeek: snapped });
+  }
+
   return (
     <ChoiceLayout
       title={t(language, "speedTitle")}
       continueLabel={t(language, "continue")}
       continueEnabled
-      onContinue={onContinue}
+      onContinue={() => {
+        commitPace(livePace);
+        onContinue();
+      }}
     >
-      <View style={styles.speedIcons}>
-        <SpeedAnchor
-          label={t(language, "slow")}
-          icon="chevrons-right"
-          active={pace <= 0.3}
-        />
-        <SpeedAnchor
-          label={t(language, "recommended")}
-          icon="activity"
-          active={pace > 0.3 && pace < 0.8}
-        />
-        <SpeedAnchor
-          label={t(language, "fast")}
-          icon="wind"
-          active={pace >= 0.8}
-        />
-      </View>
-      <Text style={styles.bigValue}>
-        {displayPace.toFixed(1)} {unit} / week
-      </Text>
-      <GoalSpeedSlider
-        min={min}
-        max={max}
-        value={pace}
-        onChange={(paceKgPerWeek) => onChange({ paceKgPerWeek })}
-      />
-      <Text style={styles.speedCopy}>
-        {tf(language, "reachGoalIn", { months: "" }).replace("{months}", "")}
-        <Text style={styles.peach}>{monthsLabel}</Text>
-      </Text>
-      <View style={styles.calorieCard}>
-        <Text style={styles.calorieCardText}>
-          {tf(language, "dailyCalorieGoal", { calories })}
-        </Text>
-      </View>
-      {fast ? (
-        <View style={styles.warning}>
-          <Glyph name="alert-triangle" size={16} color={onboarding.danger} />
-          <Text style={styles.warningText}>{t(language, "fastWarning")}</Text>
+      <View style={styles.speedBlock}>
+        <View style={styles.speedIcons}>
+          <SpeedAnchor
+            label={t(language, "slow")}
+            icon="chevrons-right"
+            active={pace <= 0.3}
+          />
+          <SpeedAnchor
+            label={t(language, "recommended")}
+            icon="activity"
+            active={pace > 0.3 && pace < 0.8}
+          />
+          <SpeedAnchor
+            label={t(language, "fast")}
+            icon="wind"
+            active={pace >= 0.8}
+          />
         </View>
-      ) : null}
+        <View style={styles.paceReadout}>
+          <Text style={styles.paceValue}>{paceDigits}</Text>
+          <Text style={styles.paceUnit}>{unit} / week</Text>
+        </View>
+        <GoalSpeedSlider
+          min={min}
+          max={max}
+          value={committed}
+          unit={unit}
+          onLiveChange={setLivePace}
+          onDragStateChange={(next) => {
+            if (next) {
+              setLivePace(committed);
+            }
+            setDragging(next);
+          }}
+          onChange={commitPace}
+        />
+        <Text style={styles.speedCopy}>
+          {tf(language, "reachGoalIn", { months: "" }).replace("{months}", "")}
+          <Text style={styles.peach}>{monthsLabel}</Text>
+        </Text>
+        <View style={styles.calorieCard}>
+          <Text style={styles.calorieCardText}>
+            {tf(language, "dailyCalorieGoal", { calories })}
+          </Text>
+        </View>
+        {fast ? (
+          <View style={styles.warning}>
+            <Glyph name="alert-triangle" size={16} color={onboarding.danger} />
+            <Text style={styles.warningText}>{t(language, "fastWarning")}</Text>
+          </View>
+        ) : null}
+      </View>
     </ChoiceLayout>
   );
 }
@@ -1106,15 +1131,35 @@ function SpeedAnchor({
   icon: string;
   active: boolean;
 }) {
+  const highlight = useAnimatedValue(active ? 1 : 0);
+
+  useEffect(() => {
+    Animated.timing(highlight, {
+      toValue: active ? 1 : 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+  }, [active, highlight]);
+
   return (
-    <View style={styles.anchor}>
+    <Animated.View
+      style={[
+        styles.anchor,
+        {
+          opacity: highlight.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.42, 1],
+          }),
+        },
+      ]}
+    >
       <Glyph
         name={icon}
         size={20}
         color={active ? onboarding.ink : onboarding.muted}
       />
       <Text style={[styles.anchorLabel, active ? styles.anchorOn : null]}>{label}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -1679,35 +1724,71 @@ const styles = StyleSheet.create({
   interstitialBody: { flex: 1, justifyContent: "center" },
   peach: { color: onboarding.peach, fontWeight: "500" },
   footer: { paddingBottom: 16 },
+  speedBlock: {
+    width: "100%",
+    alignItems: "center",
+  },
   speedIcons: {
+    width: "100%",
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 8,
+    marginBottom: 18,
   },
   anchor: { alignItems: "center", flex: 1, gap: 6 },
   anchorLabel: { fontSize: 12, fontWeight: "400", color: onboarding.muted },
   anchorOn: { color: onboarding.ink, fontWeight: "500" },
+  paceReadout: {
+    minHeight: 72,
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "center",
+    gap: 8,
+  },
+  paceValue: {
+    minWidth: 108,
+    textAlign: "right",
+    fontSize: 52,
+    lineHeight: 58,
+    fontWeight: "300",
+    letterSpacing: -1.4,
+    color: onboarding.ink,
+    fontVariant: ["tabular-nums"],
+  },
+  paceUnit: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "400",
+    color: onboarding.muted,
+    letterSpacing: 0.1,
+  },
   speedCopy: {
-    marginTop: 18,
+    marginTop: 20,
     textAlign: "center",
     fontSize: 16,
+    lineHeight: 22,
     color: onboarding.ink,
     fontWeight: "400",
   },
   calorieCard: {
-    marginTop: 12,
+    marginTop: 14,
+    width: "100%",
     borderRadius: 16,
     backgroundColor: onboarding.surface,
-    padding: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: onboarding.border,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
   calorieCardText: {
     textAlign: "center",
     fontSize: 16,
-    fontWeight: "500",
+    fontWeight: "400",
     color: onboarding.ink,
+    fontVariant: ["tabular-nums"],
   },
   warning: {
     marginTop: 12,
+    width: "100%",
     borderRadius: 14,
     backgroundColor: onboarding.dangerSoft,
     padding: 12,
