@@ -19,6 +19,7 @@ import {
 } from "../protocol";
 import {
   appendScan,
+  emptyDailyState,
   readCoachMessages,
   readDailyState,
   readDashboardUiState,
@@ -61,39 +62,51 @@ export function DashboardScreen({
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const [nextDaily, history, coach, ui] = await Promise.all([
-        readDailyState(),
-        readScanHistory(),
-        readCoachMessages(),
-        readDashboardUiState(),
-      ]);
-      if (cancelled) {
-        return;
-      }
-      const seeded =
-        history.length > 0 ? history : [ensureScan(answers)];
-      if (history.length === 0) {
-        await writeScanHistory(seeded);
-      }
-      setDaily(nextDaily);
-      setScans(seeded);
-      setTab(ui.scanCapturing ? "scan" : ui.tab);
-      if (coach.length === 0) {
-        const latest = seeded[seeded.length - 1];
-        const welcome: CoachMessage[] = latest
-          ? [
-              {
-                id: "welcome",
-                role: "coach",
-                text: `Your scan is ${formatScore(latest.overall)} with potential ${formatScore(latest.potential)}. Face shape ${FACE_SHAPE_LABELS[latest.faceShape]}. This week's lever: ${latest.bottleneckTitle}. Plan: ${plan.dailyCalories} kcal and ${plan.proteinGrams}g protein.`,
-                createdAt: new Date().toISOString(),
-              },
-            ]
-          : [];
-        setMessages(welcome);
-        void writeCoachMessages(welcome);
-      } else {
-        setMessages(coach);
+      try {
+        const [nextDaily, history, coach, ui] = await Promise.all([
+          readDailyState(),
+          readScanHistory(),
+          readCoachMessages(),
+          readDashboardUiState(),
+        ]);
+        if (cancelled) {
+          return;
+        }
+        const seeded =
+          history.length > 0 ? history : [ensureScan(answers)];
+        if (history.length === 0) {
+          try {
+            await writeScanHistory(seeded);
+          } catch {
+            // Dashboard should still render if scan history cannot be saved.
+          }
+        }
+        setDaily(nextDaily);
+        setScans(seeded);
+        setTab(ui.scanCapturing ? "scan" : ui.tab);
+        if (coach.length === 0) {
+          const latest = seeded[seeded.length - 1];
+          const welcome: CoachMessage[] = latest
+            ? [
+                {
+                  id: "welcome",
+                  role: "coach",
+                  text: `Your scan is ${formatScore(latest.overall)} with potential ${formatScore(latest.potential)}. Face shape ${FACE_SHAPE_LABELS[latest.faceShape]}. This week's lever: ${latest.bottleneckTitle}. Plan: ${plan.dailyCalories} kcal and ${plan.proteinGrams}g protein.`,
+                  createdAt: new Date().toISOString(),
+                },
+              ]
+            : [];
+          setMessages(welcome);
+          void writeCoachMessages(welcome);
+        } else {
+          setMessages(coach);
+        }
+      } catch {
+        if (!cancelled) {
+          const seeded = [ensureScan(answers)];
+          setDaily(emptyDailyState());
+          setScans(seeded);
+        }
       }
     }
     void load();
@@ -111,7 +124,11 @@ export function DashboardScreen({
         : next.completedDays;
     const saved = { ...next, date: today, completedDays };
     setDaily(saved);
-    await writeDailyState(saved);
+    try {
+      await writeDailyState(saved);
+    } catch {
+      // In-memory dashboard state already updated.
+    }
   }
 
   async function toggleItem(id: string) {

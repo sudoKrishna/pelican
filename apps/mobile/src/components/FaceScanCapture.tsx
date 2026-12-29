@@ -102,7 +102,11 @@ export function FaceScanCapture({
   }
 
   async function persistDraft(next: ScanDraft) {
-    await writeScanDraft(next);
+    try {
+      await writeScanDraft(next);
+    } catch {
+      // Capture and navigation should continue if draft persistence fails.
+    }
   }
 
   useEffect(() => {
@@ -149,7 +153,7 @@ export function FaceScanCapture({
         }
         rememberDraft(next);
         if (next.frontUri || next.sideUri || stored?.context === draftContext) {
-          await writeScanDraft(next);
+          await persistDraft(next);
         }
       } finally {
         if (!cancelled) {
@@ -171,7 +175,11 @@ export function FaceScanCapture({
     setNote(null);
     void hapticLight();
     try {
-      await onBeforeCapture?.();
+      try {
+        await onBeforeCapture?.();
+      } catch {
+        // Opening the camera should not depend on a successful storage flush.
+      }
       await persistDraft({
         context: draftContext,
         frontUri,
