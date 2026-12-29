@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { faceConcernSchema } from "./concerns.js";
 
 export const focusAreaSchema = z.enum([
   "jawline",
@@ -65,6 +66,9 @@ export const faceScanSchema = z.object({
   source: z.enum(["camera", "library", "guided"]),
   frontUri: z.string().nullable(),
   sideUri: z.string().nullable(),
+  id: z.string().optional(),
+  concerns: z.array(faceConcernSchema).optional(),
+  scoringMode: z.enum(["deterministic", "vision"]).optional(),
 });
 export type FaceScanResult = z.infer<typeof faceScanSchema>;
 

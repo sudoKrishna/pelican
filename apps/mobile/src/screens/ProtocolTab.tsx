@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { OnboardingAnswers } from "@pelican/shared";
 import { Glyph } from "../components/Glyph";
@@ -9,6 +9,7 @@ import {
   type DrillId,
   type ProtocolPillar,
 } from "../protocol";
+import { readProtocolExtras, type ProtocolExtra } from "../storage";
 import { editorial } from "../theme";
 
 export function ProtocolTab({
@@ -19,8 +20,24 @@ export function ProtocolTab({
   onStartDrill: (id: DrillId) => void;
 }) {
   const [pillar, setPillar] = useState<ProtocolPillar | "all">("all");
+  const [extras, setExtras] = useState<ProtocolExtra[]>([]);
   const items = useMemo(() => buildProtocol(answers), [answers]);
-  const visible = items.filter((item) => pillar === "all" || item.pillar === pillar).slice(0, 18);
+  const visible = [
+    ...extras
+      .filter((item) => pillar === "all" || item.pillar === pillar)
+      .map((item) => ({
+        id: item.id,
+        pillar: item.pillar,
+        day: 0,
+        title: item.title,
+        detail: item.detail,
+      })),
+    ...items.filter((item) => pillar === "all" || item.pillar === pillar),
+  ].slice(0, 24);
+
+  useEffect(() => {
+    void readProtocolExtras().then(setExtras);
+  }, []);
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -60,7 +77,7 @@ export function ProtocolTab({
       <Text style={styles.section}>This month</Text>
       {visible.map((item) => (
         <View key={item.id} style={styles.item}>
-          <Text style={styles.day}>Day {item.day}</Text>
+          <Text style={styles.day}>{item.day === 0 ? "Added" : `Day ${item.day}`}</Text>
           <Text style={styles.itemTitle}>{item.title}</Text>
           <Text style={styles.itemDetail}>{item.detail}</Text>
         </View>

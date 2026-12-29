@@ -8,6 +8,10 @@ import {
   litersFromWaterBand,
   sleepBandFromHours,
   waterBandFromLiters,
+  CONCERN_DISCLAIMER,
+  CONCERN_LABELS,
+  pillarForConcern,
+  remedyFor,
   DRILL_CATALOG,
   DEFAULT_ONBOARDING_ANSWERS,
   type AnalyzeMealInput,
@@ -21,6 +25,7 @@ import {
   type OnboardingProfileInput,
   type PatchProfileInput,
   type ProtocolChecklistItem,
+  type ProtocolFromConcernInput,
   type ProtocolPillar,
   type ScanTrend,
   type TimeOfDay,
@@ -295,6 +300,52 @@ export async function getUserScan(
   id: string,
 ): Promise<FaceScanRecord | null> {
   return getScan(user.id, id);
+}
+
+export async function getScanConcerns(user: StoredUser, id: string) {
+  const scan = await getScan(user.id, id);
+  if (!scan) {
+    return null;
+  }
+  return {
+    scanId: scan.id,
+    scoringMode: scan.scoringMode,
+    concerns: (scan.concerns ?? []).map((concern) => ({
+      ...concern,
+      label: CONCERN_LABELS[concern.type],
+      remedy: remedyFor(concern.type),
+    })),
+    disclaimer: CONCERN_DISCLAIMER,
+  };
+}
+
+export async function addProtocolFromConcern(
+  user: StoredUser,
+  input: ProtocolFromConcernInput,
+) {
+  const scan = await getScan(user.id, input.scanId);
+  const concern = scan?.concerns.find((item) => item.type === input.concernType);
+  if (!scan || !concern) {
+    return null;
+  }
+  const remedy = remedyFor(concern.type);
+  const pillar = pillarForConcern(concern.type);
+  const lines = remedy[input.track].slice(0, 3);
+  const created = [];
+  for (const [index, line] of lines.entries()) {
+    created.push(
+      await addProtocolItem(user, {
+        title: `${CONCERN_LABELS[concern.type]}: ${input.track}`,
+        detail: line,
+        timeOfDay: index === 0 ? "morning" : "night",
+        pillar,
+      }),
+    );
+  }
+  return {
+    items: created,
+    disclaimer: CONCERN_DISCLAIMER,
+  };
 }
 
 async function checklistFor(

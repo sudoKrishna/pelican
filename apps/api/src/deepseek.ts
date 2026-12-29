@@ -34,17 +34,28 @@ export function toImageDataUrl(value: string): string | null {
   if (!trimmed) {
     return null;
   }
+  const dataUrl = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
+  if (dataUrl?.[1] && dataUrl[2]) {
+    const compact = normalizeBase64(dataUrl[2]);
+    return compact ? `data:${dataUrl[1].toLowerCase()};base64,${compact}` : null;
+  }
   if (trimmed.startsWith("data:image/")) {
     return trimmed;
   }
   if (/^https?:\/\//i.test(trimmed)) {
     return trimmed;
   }
-  const compact = trimmed.replace(/\s+/g, "");
+  const compact = normalizeBase64(trimmed);
+  return compact ? `data:image/jpeg;base64,${compact}` : null;
+}
+
+function normalizeBase64(value: string): string | null {
+  const compact = value.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   if (!/^[A-Za-z0-9+/=]+$/.test(compact) || compact.length < 32) {
     return null;
   }
-  return `data:image/jpeg;base64,${compact}`;
+  const pad = compact.length % 4 === 0 ? "" : "=".repeat(4 - (compact.length % 4));
+  return `${compact}${pad}`;
 }
 
 export function persistablePhotoUrl(value: string | null | undefined): string | null {

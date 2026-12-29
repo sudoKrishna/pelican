@@ -126,6 +126,23 @@ describe("deepseek provider", () => {
           hair: { note: "Clean frame.", guidance: "Keep the neckline tidy." },
           harmony: { note: "One lever left.", guidance: "Work the jaw first." },
         },
+        concerns: [
+          {
+            type: "dark_circles",
+            severity: "mild",
+            confidence: 0.7,
+            region: "under_eye_left",
+            bbox: { x: 0.3, y: 0.36, w: 0.14, h: 0.08 },
+            note: "A mild shadow under the left eye.",
+          },
+          {
+            type: "not_a_concern",
+            severity: "mild",
+            confidence: 0.4,
+            region: "chin",
+            note: "Should be dropped.",
+          },
+        ],
       });
     }) as typeof fetch;
 
@@ -157,6 +174,28 @@ describe("deepseek provider", () => {
     const messages = calls[0]?.body.messages as Array<{ content: unknown }>;
     const userContent = messages[1]?.content as Array<{ type: string }>;
     assert.equal(userContent.filter((part) => part.type === "image_url").length, 2);
+    const concerns = scan.body.concerns as Array<{ type: string }>;
+    assert.equal(concerns.length, 1);
+    assert.equal(concerns[0]?.type, "dark_circles");
+
+    const mapped = await request(`/api/v1/scans/${String(scan.body.id)}/concerns`, {
+      token: session.token,
+    });
+    assert.equal(mapped.response.status, 200);
+    assert.equal((mapped.body.concerns as unknown[]).length, 1);
+    assert.match(String(mapped.body.disclaimer), /not medical advice/i);
+
+    const added = await request("/api/v1/protocol/from-concern", {
+      method: "POST",
+      token: session.token,
+      body: JSON.stringify({
+        scanId: scan.body.id,
+        concernType: "dark_circles",
+        track: "natural",
+      }),
+    });
+    assert.equal(added.response.status, 201);
+    assert.ok(Array.isArray(added.body.items));
   });
 
   it("falls back to deterministic scan scoring when DeepSeek fails", async () => {
@@ -375,6 +414,62 @@ describe("deepseek provider", () => {
     });
     assert.equal(logged.response.status, 201);
     assert.equal((logged.body.meal as Json).calories, 620);
+  });
+
+  it("accepts base64url meal photos and loose vision JSON", async () => {
+    const calls: Array<{ body: Json }> = [];
+    globalThis.fetch = (async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Json;
+      calls.push({ body });
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  items: [
+                    {
+                      name: "dal",
+                      portion: 1,
+                      calories: "180",
+                      proteinGrams: "9",
+                      carbGrams: "22",
+                      fatGrams: "5",
+                    },
+                  ],
+                  totals: { calories: "180", proteinGrams: "9", carbGrams: "22", fatGrams: "5", sodiumMg: "400" },
+                  summary: "You're eating dal, about 180 kcal and 9 g protein",
+                  suggestions: [{ text: "Add a glass of milk", iconKey: "milk-bottle" }],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    const session = await signIn("meal-loose@pelican.test");
+    await request("/api/v1/profile/onboarding", {
+      method: "PUT",
+      token: session.token,
+      body: JSON.stringify(onboarding),
+    });
+    await startPro(session.token);
+
+    const urlSafe = SAMPLE_JPEG_BASE64.replaceAll("+", "-").replaceAll("/", "_");
+    const analyzed = await request("/api/v1/meals/analyze", {
+      method: "POST",
+      token: session.token,
+      body: JSON.stringify({ photoBase64: urlSafe }),
+    });
+    assert.equal(analyzed.response.status, 200);
+    assert.equal(analyzed.body.scoringMode, "vision");
+    assert.equal((analyzed.body.items as Array<{ portion: string }>)[0]?.portion, "1");
+    const messages = calls[0]?.body.messages as Array<{ content: Array<{ image_url?: { url: string } }> }>;
+    const imageUrl = messages[1]?.content.find((part) => part.image_url)?.image_url?.url ?? "";
+    assert.match(imageUrl, /^data:image\/jpeg;base64,/);
+    assert.equal(imageUrl.includes("-"), false);
   });
 
   it("falls back when meal photo analysis cannot use DeepSeek", async () => {

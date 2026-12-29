@@ -15,6 +15,14 @@ const SCAN_DRAFT_KEY = "pelican.scanDraft.v1";
 const UI_KEY = "pelican.ui.v1";
 const API_SESSION_KEY = "pelican.apiSession.v1";
 const BILLING_KEY = "pelican.billing.v1";
+const PROTOCOL_EXTRAS_KEY = "pelican.protocolExtras.v1";
+
+export type ProtocolExtra = {
+  id: string;
+  pillar: "skin" | "jaw" | "hair" | "posture" | "leanness";
+  title: string;
+  detail: string;
+};
 
 const memoryStore = new Map<string, string>();
 let nativeStorageUnavailable = false;
@@ -459,4 +467,28 @@ export async function writeCoachMessages(messages: CoachMessage[]) {
   } catch {
     // Persistence is best-effort; callers must still be able to continue.
   }
+}
+
+export async function readProtocolExtras(): Promise<ProtocolExtra[]> {
+  try {
+    const raw = await storageGetItem(PROTOCOL_EXTRAS_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as ProtocolExtra[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function appendProtocolExtras(items: ProtocolExtra[]): Promise<ProtocolExtra[]> {
+  const current = await readProtocolExtras();
+  const next = [...current, ...items];
+  try {
+    await storageSetItem(PROTOCOL_EXTRAS_KEY, JSON.stringify(next));
+  } catch {
+    // Protocol extras stay in memory for this session if persistence fails.
+  }
+  return next;
 }

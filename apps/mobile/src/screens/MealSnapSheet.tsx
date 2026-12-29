@@ -18,7 +18,7 @@ import { SCAN_MIN_MS, ScanAnimation } from "../components/ScanAnimation";
 import { hapticLight, hapticSuccess } from "../haptics";
 import { estimateMealLocal } from "../mealEstimate";
 import { EASE_OUT, useAnimatedValue } from "../motion";
-import { compressPhoto } from "../photo";
+import { photoPayload } from "../photo";
 import { useReduceMotion } from "../reduceMotion";
 import { waitForScanCycle } from "../scanTiming";
 import { editorial } from "../theme";
@@ -56,7 +56,7 @@ export function MealSnapSheet({
     setAnalysis(null);
     setLocalEstimate(false);
     const startedAt = Date.now();
-    const compressed = await compressPhoto(uri);
+    const compressed = uri === "sample-plate" ? null : await photoPayload(uri);
     const nextUri = compressed?.uri ?? uri;
     setPhotoUri(nextUri);
 
@@ -68,6 +68,12 @@ export function MealSnapSheet({
       });
       if (remote.ok) {
         next = remote.data;
+        if (compressed?.base64 && remote.data.scoringMode !== "vision") {
+          setLocalEstimate(true);
+          setNote(remote.data.summary);
+        }
+      } else if (remote.status === 402) {
+        setNote("Snap a meal needs an active plan. You can still log this meal manually.");
       }
     } catch {
       next = null;
@@ -336,7 +342,11 @@ function MealResultCard({
       </View>
       <Text style={styles.tip}>{analysis.bloatTip}</Text>
       {localEstimate ? (
-        <Text style={styles.note}>Estimated locally. Connect the API for photo analysis.</Text>
+        <Text style={styles.note}>
+          {analysis.scoringMode === "deterministic"
+            ? analysis.summary
+            : "Estimated locally. Connect the API for photo analysis."}
+        </Text>
       ) : null}
       {analysis.items.map((item) => (
         <View key={item.name} style={styles.item}>

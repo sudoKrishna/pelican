@@ -29,6 +29,7 @@ import {
 } from "../storage";
 import { editorial } from "../theme";
 import { FaceScanReveal } from "./FaceScanReveal";
+import { ConcernMapScreen } from "../screens/ConcernMapScreen";
 import { Glyph } from "./Glyph";
 import { SCAN_MIN_MS, ScanAnimation } from "./ScanAnimation";
 
@@ -101,6 +102,7 @@ export function FaceScanCapture({
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState<Phase>("capture");
   const [result, setResult] = useState<FaceScanResult | null>(null);
+  const [concernsOpen, setConcernsOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const currentUri = angle === "front" ? frontUri : sideUri;
@@ -291,12 +293,17 @@ export function FaceScanCapture({
     );
   }
 
+  if (phase === "reveal" && result && concernsOpen) {
+    return <ConcernMapScreen scan={result} onClose={() => setConcernsOpen(false)} />;
+  }
+
   if (phase === "reveal" && result) {
     return (
       <FaceScanReveal
         scan={result}
         continueLabel={continueLabel}
         onContinue={() => onComplete(result)}
+        onOpenConcerns={() => setConcernsOpen(true)}
       />
     );
   }
