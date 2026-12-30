@@ -314,7 +314,7 @@ describe("deepseek provider", () => {
     });
     assert.equal(meal.response.status, 201);
     assert.equal((meal.body.meal as Json).calories, 180);
-    assert.equal((meal.body.meal as Json).sodiumMg, 480);
+    assert.equal((meal.body.meal as Json).sodiumMg, 420);
   });
 
   it("analyzes a meal photo into items, totals, suggestions, and icon keys", async () => {

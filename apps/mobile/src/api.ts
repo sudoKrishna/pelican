@@ -17,7 +17,19 @@ import {
 } from "@pelican/shared";
 import { readApiSession, writeApiSession, type ApiSession } from "./storage";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
+import {NativeModules,Platform} from "react-native";
+const configured = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+function resolveApiUrl(){
+ if(!__DEV__ || Platform.OS==="web") return configured;
+ const script = NativeModules.SourceCode?.scriptURL as string | undefined;
+ const host=script?.match(/^https?:\/\/([\d.]+):/)?.[1];
+ if(!host || !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return configured;
+ return configured.replace(/^http:\/\/(localhost|127\.0\.0\.1)(?=:|$)/,"http://"+host);
+}
+const API_URL=resolveApiUrl().replace(/\/$/,"");
+export async function signOutRemote(){
+ return (await authed("/api/v1/auth/logout",{method:"POST"},()=>true)).ok;
+}
 
 export type ApiResult<T> =
   | { ok: true; data: T; offline: false }
@@ -257,7 +269,7 @@ export async function analyzeMealRemote(input: {
     {
       method: "POST",
       timeoutMs: 30_000,
-      body: JSON.stringify(input),
+      body: JSON.stringify({...input,...("diet" in input ? {diet:input.diet??undefined}:{})}),
     },
     (value) => mealAnalysisSchema.parse(value),
   );
@@ -273,7 +285,7 @@ export async function logMealRemote(input: {
 }): Promise<boolean> {
   const result = await authed(
     "/api/v1/meals",
-    { method: "POST", body: JSON.stringify(input) },
+    { method: "POST", body: JSON.stringify({...input,...("diet" in input ? {diet:input.diet??undefined}:{})}) },
     (value) => value,
   );
   return result.ok;
@@ -295,7 +307,7 @@ export async function generateMealPlanRemote(input: {
     {
       method: "POST",
       timeoutMs: 30_000,
-      body: JSON.stringify(input),
+      body: JSON.stringify({...input,...("diet" in input ? {diet:input.diet??undefined}:{})}),
     },
     (value) => mealPlanSchema.parse(value),
   );

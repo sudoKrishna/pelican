@@ -872,3 +872,9 @@ export function withCompletion(
     completedAt: completion?.completed ? completion.completedAt : null,
   };
 }
+
+export async function revokeSession(user:StoredUser){
+ const sessionToken=newToken();
+ if (memory.users.includes(user)) {user.sessionToken=sessionToken;return;}
+ await prisma.userProfile.updateMany({where:{id:user.id,sessionToken:user.sessionToken},data:{sessionToken}});
+}

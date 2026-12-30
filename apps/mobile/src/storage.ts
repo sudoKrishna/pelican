@@ -84,6 +84,7 @@ export const EMPTY_ONBOARDING_STATE: OnboardingState = {
 };
 
 export type MealLog = {
+  carbs?:number; fat?:number; photoUri?:string;
   id: string;
   label: string;
   calories: number;
@@ -128,7 +129,7 @@ export type ScanDraft = {
   pending: boolean;
 };
 
-export type DashboardTab = "today" | "scan" | "protocol" | "coach";
+export type DashboardTab = "today" | "scan" | "protocol" | "meals" | "coach";
 
 export type DashboardUiState = {
   tab: DashboardTab;
@@ -264,6 +265,7 @@ function isDashboardTab(value: unknown): value is DashboardTab {
     value === "today" ||
     value === "scan" ||
     value === "protocol" ||
+    value === "meals" ||
     value === "coach"
   );
 }
@@ -312,6 +314,7 @@ export async function resetOnboardingState(
       storageRemoveItem(UI_KEY),
       storageRemoveItem(API_SESSION_KEY),
       storageRemoveItem(BILLING_KEY),
+ ...[PROTOCOL_EXTRAS_KEY,COACHMARK_KEY,CONCERN_HINT_KEY,"pelican.mealHints.v1"].map(storageRemoveItem),
     ]);
   } catch {
     // Still return the reset state so replay can continue.

@@ -39,12 +39,7 @@ async function mealVisionJson(input: {
   const apiKey =
     input.provider === "openai" ? process.env.OPENAI_API_KEY : process.env.XAI_API_KEY;
   if (!apiKey) {
-    return deepseekJson({
-      timeoutMs: 25_000,
-      temperature: 0.2,
-      maxTokens: 1800,
-      messages: input.messages,
-    });
+    return null;
   }
   const endpoint =
     input.provider === "openai"
@@ -54,6 +49,7 @@ async function mealVisionJson(input: {
   try {
     const response = await fetch(endpoint, {
       method: "POST",
+      signal: AbortSignal.timeout(25_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
@@ -246,7 +242,6 @@ function fallbackAnalysis(input: {
 
 function normalizeAnalysis(
   raw: z.infer<typeof mealVisionSchema>,
-  fallbackName: string,
   diet: Diet | null | undefined,
 ): MealAnalysis | null {
   const items = raw.items
@@ -266,24 +261,15 @@ function normalizeAnalysis(
       if (!parsed.success) {
         return null;
       }
-      const candidateNames = [
-        parsed.data.name,
-        ...(parsed.data.candidates ?? []).map((candidate) => candidate.name),
-      ];
-      const matched = candidateNames
-        .map((name) => matchIndianFood(name))
-        .find((food) => food != null);
+      // Alternatives are uncertainty, not permission to replace the primary food.
+      const matched = matchIndianFood(parsed.data.name);
       if (!matched) {
         return parsed.data;
       }
       return {
         ...parsed.data,
-        name: matched.name,
+        name: parsed.data.name,
         portion: parsed.data.portion || matched.serving,
-        calories: matched.calories,
-        proteinGrams: matched.proteinGrams,
-        carbGrams: matched.carbGrams,
-        fatGrams: matched.fatGrams,
         iconKey: matched.iconKey,
         oily: matched.cooking === "fried" || matched.cooking === "oily",
         sweet: matched.sweet,
@@ -312,10 +298,10 @@ function normalizeAnalysis(
   const fatGrams = round1(summed.fatGrams);
   const matchedSodium = items.reduce((sum, item) => {
     const food = item.foodId ? matchIndianFood(item.name) : null;
-    return sum + (food?.sodiumMg ?? 0);
+    return sum + (food ? food.sodiumMg * item.calories / Math.max(1, food.calories) : 0);
   }, 0);
   const sodiumMg = Math.round(
-    matchedSodium > 0 ? matchedSodium : (raw.totals?.sodiumMg ?? raw.sodiumMg ?? 400),
+    raw.totals?.sodiumMg ?? raw.sodiumMg ?? matchedSodium,
   );
   const computed = computeMealBloatRisk({ sodiumMg, calories });
   const riskParsed = bloatRiskSchema.safeParse(raw.bloatRisk);
@@ -339,17 +325,7 @@ function normalizeAnalysis(
     suggestions: suggestions.length > 0 ? suggestions : fallbackSuggestions(diet),
     scoringMode: "vision",
   });
-  return parsed.success
-    ? parsed.data
-    : fallbackAnalysis({
-        description: fallbackName,
-        diet,
-        calories,
-        proteinGrams,
-        carbGrams,
-        fatGrams,
-        sodiumMg,
-      });
+  return parsed.success ? parsed.data : null;
 }
 
 export async function analyzeMealPhoto(input: {
@@ -363,6 +339,18 @@ export async function analyzeMealPhoto(input: {
     diet: input.payload.diet,
   });
 
+  if (input.payload.photoBase64 || input.payload.photoUrl) {
+    // A failed scan has no recognized foods or nutrition. Do not manufacture a plate.
+    fallback.items = [];
+    fallback.totals = { calories: 0, proteinGrams: 0, carbGrams: 0, fatGrams: 0, sodiumMg: 0 };
+    fallback.sodiumMg = 0;
+    fallback.bloatScore = 0;
+    fallback.bloatRisk = "low";
+    fallback.bloatTip = "Food and nutrition could not be identified.";
+    fallback.suggestions = [];
+    fallback.summary = "Photo analysis is unavailable. Try again or enter the foods on your plate.";
+  }
+
   const providerReady =
     mealVisionProvider() === "deepseek"
       ? Boolean(deepseekApiKey())
@@ -370,14 +358,14 @@ export async function analyzeMealPhoto(input: {
           mealVisionProvider() === "openai"
             ? process.env.OPENAI_API_KEY
             : process.env.XAI_API_KEY,
-        ) || Boolean(deepseekApiKey());
+        );
   if (!providerReady) {
     console.info("[meal] vision ran=false reason=no-key");
     if (input.payload.photoBase64 || input.payload.photoUrl) {
       return {
         ...fallback,
         summary:
-          "Photo analysis is unavailable right now. The numbers below are a general estimate, not a reading of this plate.",
+          "Photo analysis is unavailable right now. Try again or enter the foods on your plate.",
       };
     }
     return fallback;
@@ -409,14 +397,12 @@ export async function analyzeMealPhoto(input: {
 
   const system = [
     "You are Pelican's meal analyst. List every distinct item separately.",
+    "Identify only visible foods. Never infer foods from diet, meal history, or suggestions. Leave uncertain items named descriptively (for example, unidentified curry) and provide candidates. If the photo is not usable, return an empty items array. Potato curry is not paneer; puffed fried puri is not roti; halwa is a sweet dish, not curd. List rice separately when visible.",
     "Before naming an item, note color, texture, and shape. Flag fried or oily items and sweet dishes.",
     "Do not collapse a plate into one dish. Aloo curry, poori, and halwa are three items, not dal.",
     "Reply with JSON only, using this shape:",
     '{"items":[{"name":"aloo sabzi","portion":"1 katori","calories":180,"proteinGrams":3,"carbGrams":24,"fatGrams":8,"candidates":[{"name":"aloo sabzi","confidence":0.82},{"name":"aloo gobi","confidence":0.11},{"name":"mix veg","confidence":0.07}]}],"totals":{"calories":740,"proteinGrams":12,"carbGrams":100,"fatGrams":32,"sodiumMg":780},"summary":"Aloo curry, poori and suji halwa","suggestions":[{"text":"Replace poori with 2 roti","iconKey":"roti"}]}',
     "Example plate: golden potato cubes in a thin gravy, two puffed fried breads, and a sweet brown semolina pudding. Items: aloo sabzi, poori, suji halwa.",
-    input.payload.hints?.length
-      ? `The user previously corrected similar items to: ${input.payload.hints.join(", ")}.`
-      : "",
     "iconKey must be one of green-veg-bowl, milk-bottle, paneer-tofu, banana, curd-bowl, dal-rice-bowl, eggs, water-glass, oats, roti, chicken, peanut-butter, nuts, sprouts, shake, salad, fruit-bowl, poha, rajma-rice, omelette, or null when nothing fits.",
     "Use constructive, non-shaming language. Estimate portions honestly.",
     dietRules(input.payload.diet),
@@ -454,16 +440,16 @@ export async function analyzeMealPhoto(input: {
 
   const parsed = mealVisionSchema.safeParse(raw);
   const analyzed = parsed.success
-    ? normalizeAnalysis(parsed.data, input.payload.description ?? "Meal", input.payload.diet)
+    ? normalizeAnalysis(parsed.data, input.payload.diet)
     : null;
   if (analyzed) {
-    return analyzed;
+    return { ...analyzed, scoringMode: image ? "vision" : "deterministic" };
   }
   if (image) {
     return {
       ...fallback,
       summary:
-        "The photo could not be read clearly. The numbers below are a general estimate, not a reading of this plate.",
+        "The photo could not be read clearly. Try another photo or enter the foods on your plate.",
     };
   }
   return fallback;

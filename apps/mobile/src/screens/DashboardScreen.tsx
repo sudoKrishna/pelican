@@ -45,6 +45,7 @@ import {
 } from "../storage";
 import { editorial } from "../theme";
 import { CoachTab } from "./CoachTab";
+import { MealsTab } from "./MealsTab";
 import { MealPlanScreen } from "./MealPlanScreen";
 import { MealSnapSheet } from "./MealSnapSheet";
 import { PaywallScreen } from "./PaywallScreen";
@@ -349,6 +350,7 @@ export function DashboardScreen({
             onOpenExercise={(id) => setExerciseId(id)}
           />
         ) : null}
+        {tab === "meals" ? <MealsTab daily={daily} plan={plan} onScan={() => setOverlay("snap")} onPlan={() => setOverlay("meal-plan")} /> : null}
         {tab === "coach" ? (
           <CoachTab
             answers={answers}
@@ -371,7 +373,7 @@ export function DashboardScreen({
               ? "Start with Scan"
               : coachStep === 1
                 ? "Then open Routine"
-                : "Snap a meal from Home"}
+                : "Scan your food in Meals"}
           </Text>
           <Pressable
             style={styles.profileBtn}

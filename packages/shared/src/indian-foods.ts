@@ -22,7 +22,7 @@ export const INDIAN_FOODS: IndianFood[] = [
   {
     id: "aloo-sabzi",
     name: "Aloo sabzi",
-    aliases: ["aloo curry", "aloo ki sabzi", "potato curry", "potato sabzi"],
+    aliases: ["aloo curry", "aloo ki sabzi", "potato curry", "potato sabzi", "aalo sabji", "aloo sabji", "aalo saji"],
     serving: "1 katori",
     calories: 180, proteinGrams: 3, carbGrams: 24, fatGrams: 8,
     sodiumMg: 420, fiberGrams: 3, cooking: "oily", sweet: false,
@@ -346,7 +346,7 @@ export const INDIAN_FOODS: IndianFood[] = [
   {
     id: "steamed-rice",
     name: "Steamed rice",
-    aliases: ["chawal", "plain rice"],
+    aliases: ["rice", "chawal", "plain rice", "white rice"],
     serving: "1 cup",
     calories: 200, proteinGrams: 4, carbGrams: 44, fatGrams: 1,
     sodiumMg: 10, fiberGrams: 1, cooking: "steamed", sweet: false,
@@ -1962,7 +1962,7 @@ export function matchIndianFood(query: string): IndianFood | null {
       if (!name) continue;
       let score = 0;
       if (name === needle) score = 100;
-      else if (needle.includes(name) || name.includes(needle)) score = Math.min(name.length, needle.length);
+      else if (` ${needle} `.includes(` ${name} `)) score = name.length;
       if (score > bestScore) { bestScore = score; best = food; }
     }
   }
@@ -1974,6 +1974,9 @@ export function searchIndianFoods(query: string, limit = 8): IndianFood[] {
   if (!needle) return INDIAN_FOODS.slice(0, limit);
   return INDIAN_FOODS.filter((food) =>
     [food.name, ...food.aliases].some((name) => normalize(name).includes(needle)),
-  ).slice(0, limit);
+  ).sort((a, b) => {
+    const exact = (food: IndianFood) => [food.name, ...food.aliases].some((name) => normalize(name) === needle) ? 1 : 0;
+    return exact(b) - exact(a);
+  }).slice(0, limit);
 }
 

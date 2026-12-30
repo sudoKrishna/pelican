@@ -384,6 +384,7 @@ export const mealLogSchema = z.object({
 export type MealLogRecord = z.infer<typeof mealLogSchema>;
 
 export const mealItemSchema = z.object({
+  sodiumMg: z.number().nonnegative().optional(),
   name: z.string().min(1),
   portion: z.string().min(1),
   calories: z.number().nonnegative(),

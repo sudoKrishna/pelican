@@ -51,7 +51,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <EntitlementProvider>
+      <EntitlementProvider key={onboarding?.completed ? "dashboard":"setup"}>
       <SafeAreaView style={styles.safe}>
         <StatusBar style="dark" />
         {!ready || !onboarding ? (

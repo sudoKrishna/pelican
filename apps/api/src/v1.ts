@@ -1,3 +1,4 @@
+import {revokeSession} from "./looks-data.js";
 import { Hono } from "hono";
 import {
   analyzeMealSchema,
@@ -120,6 +121,12 @@ v1.use("*", async (c, next) => {
   await next();
 });
 
+v1.post("/auth/logout",async c=>{
+ const user=c.get("user");
+ if(c.req.header("authorization")!== "Bearer "+user.sessionToken)return c.json({error:"Unauthorized"},401);
+ await revokeSession(user);
+ return c.json({ok:true});
+});
 v1.get("/profile", async (c) => {
   return c.json(await getProfile(c.get("user")));
 });
