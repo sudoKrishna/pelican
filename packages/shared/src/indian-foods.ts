@@ -1928,6 +1928,15 @@ export const INDIAN_FOODS: IndianFood[] = [
     iconKey: "green-veg-bowl",
   },
   {
+    id: "coconut-chutney",
+    name: "Coconut chutney",
+    aliases: ["nariyal chutney", "thengai chutney", "chutney"],
+    serving: "2 tbsp",
+    calories: 70, proteinGrams: 1, carbGrams: 4, fatGrams: 6,
+    sodiumMg: 180, fiberGrams: 1, cooking: "dry", sweet: false,
+    iconKey: "curd-bowl",
+  },
+  {
     id: "tomato-soup",
     name: "Tomato soup",
     aliases: ["tamatar soup"],

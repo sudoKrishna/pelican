@@ -260,19 +260,35 @@ export async function logHydrationRemote(liters: number): Promise<boolean> {
 
 export async function analyzeMealRemote(input: {
   photoBase64?: string;
+  photoBase64Second?: string;
   description?: string;
   diet?: Diet | null;
   hints?: string[];
+  mealSlot?: "breakfast" | "lunch" | "dinner" | "snack";
+  cuisine?: "north" | "south" | "west" | "east";
 }): Promise<ApiResult<MealAnalysis>> {
   return authed(
     "/api/v1/meals/analyze",
     {
       method: "POST",
-      timeoutMs: 30_000,
+      timeoutMs: 75_000,
       body: JSON.stringify({...input,...("diet" in input ? {diet:input.diet??undefined}:{})}),
     },
     (value) => mealAnalysisSchema.parse(value),
   );
+}
+
+export async function saveMealCorrectionRemote(input: {
+  description: string;
+  fromFoodId?: string;
+  toFoodId: string;
+}): Promise<boolean> {
+  const result = await authed(
+    "/api/v1/meals/corrections",
+    { method: "POST", body: JSON.stringify(input) },
+    (value) => value,
+  );
+  return result.ok;
 }
 
 export async function logMealRemote(input: {

@@ -324,49 +324,49 @@ describe("deepseek provider", () => {
         response_format?: { type?: string };
       };
       assert.equal(body.response_format?.type, "json_object");
-      const user = body.messages?.[1]?.content as Array<{ type: string }>;
-      assert.ok(user.some((part) => part.type === "image_url"));
+      const user = body.messages?.[1]?.content;
+      if (Array.isArray(user)) {
+        assert.ok(user.some((part) => part.type === "image_url"));
+        return jsonResponse({
+          items: [
+            {
+              color: "yellow",
+              texture: "smooth dal",
+              shape: "lentils",
+              container: "katori",
+              cooking: "oily",
+              taste: "savory",
+              portion: "1 katori",
+              nameHint: "dal",
+            },
+            {
+              color: "white",
+              texture: "steamed grains",
+              shape: "rice",
+              container: "plate",
+              cooking: "steamed",
+              taste: "savory",
+              portion: "1 cup",
+              nameHint: "rice",
+            },
+            {
+              color: "white",
+              texture: "cubes in gravy",
+              shape: "paneer",
+              container: "katori",
+              cooking: "oily",
+              taste: "savory",
+              portion: "1 katori",
+              nameHint: "paneer butter masala",
+            },
+          ],
+        });
+      }
       return jsonResponse({
-        items: [
-          {
-            name: "dal",
-            portion: "1 katori",
-            calories: 180,
-            proteinGrams: 9,
-            carbGrams: 22,
-            fatGrams: 5,
-          },
-          {
-            name: "rice",
-            portion: "1 katori",
-            calories: 200,
-            proteinGrams: 4,
-            carbGrams: 44,
-            fatGrams: 1,
-          },
-          {
-            name: "paneer",
-            portion: "80 g",
-            calories: 240,
-            proteinGrams: 15,
-            carbGrams: 4,
-            fatGrams: 18,
-          },
-        ],
-        totals: {
-          calories: 620,
-          proteinGrams: 28,
-          carbGrams: 70,
-          fatGrams: 24,
-          sodiumMg: 740,
-        },
-        sodiumMg: 740,
-        bloatRisk: "moderate",
-        summary: "You're eating dal, rice and paneer, about 620 kcal and 28 g protein",
-        suggestions: [
-          { text: "Add paneer or tofu", iconKey: "paneer-tofu" },
-          { text: "Add a glass of milk", iconKey: "milk-bottle" },
-          { text: "Keep the next plate lighter on salt", iconKey: null },
+        choices: [
+          { index: 0, dish_id: "dal-tadka", confidence: 0.9 },
+          { index: 1, dish_id: "steamed-rice", confidence: 0.9 },
+          { index: 2, dish_id: "paneer-butter-masala", confidence: 0.86 },
         ],
       });
     }) as typeof fetch;
@@ -392,14 +392,12 @@ describe("deepseek provider", () => {
     assert.equal((analyzed.body.items as unknown[]).length, 3);
     assert.equal(typeof (analyzed.body.totals as Json).calories, "number");
     assert.ok(((analyzed.body.totals as Json).calories as number) > 0);
-    assert.match(String(analyzed.body.summary), /dal, rice and paneer/);
+    assert.match(String(analyzed.body.summary), /Dal tadka/);
     const suggestions = analyzed.body.suggestions as Array<{
       text: string;
       iconKey: string | null;
     }>;
-    assert.equal(suggestions[0]?.iconKey, "paneer-tofu");
-    assert.equal(suggestions[1]?.iconKey, "milk-bottle");
-    assert.equal(suggestions[2]?.iconKey, null);
+    assert.ok(suggestions.length > 0);
 
     const logged = await request("/api/v1/meals", {
       method: "POST",
@@ -422,29 +420,26 @@ describe("deepseek provider", () => {
     globalThis.fetch = (async (_input, init) => {
       const body = JSON.parse(String(init?.body ?? "{}")) as Json;
       calls.push({ body });
+      const user = (body.messages as Array<{ content: unknown }> | undefined)?.[1]?.content;
+      const content = Array.isArray(user)
+        ? {
+            items: [
+              {
+                color: "yellow",
+                texture: "smooth dal",
+                shape: "lentils",
+                container: "katori",
+                cooking: "oily",
+                taste: "savory",
+                portion: 1,
+                nameHint: "dal",
+              },
+            ],
+          }
+        : { choices: [{ index: 0, dish_id: "dal-tadka", confidence: 0.9 }] };
       return new Response(
         JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  items: [
-                    {
-                      name: "dal",
-                      portion: 1,
-                      calories: "180",
-                      proteinGrams: "9",
-                      carbGrams: "22",
-                      fatGrams: "5",
-                    },
-                  ],
-                  totals: { calories: "180", proteinGrams: "9", carbGrams: "22", fatGrams: "5", sodiumMg: "400" },
-                  summary: "You're eating dal, about 180 kcal and 9 g protein",
-                  suggestions: [{ text: "Add a glass of milk", iconKey: "milk-bottle" }],
-                }),
-              },
-            },
-          ],
+          choices: [{ message: { content: JSON.stringify(content) } }],
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
@@ -466,7 +461,7 @@ describe("deepseek provider", () => {
     });
     assert.equal(analyzed.response.status, 200);
     assert.equal(analyzed.body.scoringMode, "vision");
-    assert.equal((analyzed.body.items as Array<{ portion: string }>)[0]?.portion, "1");
+    assert.match(String((analyzed.body.items as Array<{ portion: string }>)[0]?.portion), /^1/);
     const messages = calls[0]?.body.messages as Array<{ content: Array<{ image_url?: { url: string } }> }>;
     const imageUrl = messages[1]?.content.find((part) => part.image_url)?.image_url?.url ?? "";
     assert.match(imageUrl, /^data:image\/jpeg;base64,/);

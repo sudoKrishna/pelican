@@ -131,7 +131,22 @@ model UserProfile {
   meals                    MealLog[]
   coachMessages            CoachMessage[]
   mealPlans                MealPlan[]
+  mealCorrections          MealCorrection[]
   subscription             Subscription?
+}
+
+model MealCorrection {
+  id             String      @id @default(cuid())
+  userId         String
+  user           UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  descriptionKey String
+  toFoodId       String
+  count          Int         @default(1)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([userId, descriptionKey, toFoodId])
+  @@index([userId])
 }
 
 model MealPlan {
