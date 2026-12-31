@@ -104,9 +104,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
     textTransform: "uppercase",
   },
-  score: { color: "#FFFFFF", fontSize: 36, fontWeight: "500", letterSpacing: -1 },
+  score: { color: "#FFFFFF", fontSize: 36, fontWeight: "600", letterSpacing: -1 },
   potential: { color: editorial.peach, fontSize: 18 },
-  trait: { color: "#FFFFFF", fontSize: 16, fontWeight: "500" },
+  trait: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
   shape: { color: "rgba(255,255,255,0.68)", fontSize: 14, lineHeight: 20 },
   metrics: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
   metric: {
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   metricLabel: { color: "rgba(255,255,255,0.55)", fontSize: 11 },
-  metricValue: { color: "#FFFFFF", fontSize: 18, fontWeight: "500", marginTop: 2 },
+  metricValue: { color: "#FFFFFF", fontSize: 18, fontWeight: "600", marginTop: 2 },
   share: {
     marginTop: 10,
     height: 48,
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  shareLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "500" },
+  shareLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
   close: {
     textAlign: "center",
     color: "rgba(255,255,255,0.7)",

@@ -15,7 +15,6 @@ import {
   exerciseSessionReducer,
 } from "../exerciseSession";
 import { hapticLight, hapticMedium, hapticSuccess } from "../haptics";
-import { editorial } from "../theme";
 
 export function ExerciseScreen({
   exercise,
@@ -217,7 +216,7 @@ export function ExerciseScreen({
   );
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: editorial.canvas },
+  root: { flex: 1, backgroundColor: "transparent" },
   head: {
     paddingHorizontal: 20,
     paddingTop: 8,
@@ -243,7 +242,7 @@ const styles = StyleSheet.create({
   areaBadge: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 22,
     backgroundColor: "#EFF5F0",
     justifyContent: "center",
     alignItems: "center",
@@ -253,7 +252,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 31,
     lineHeight: 37,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -0.9,
     color: "#20362D",
   },
@@ -271,12 +270,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 4,
   },
-  section: { fontSize: 18, fontWeight: "500", color: "#20362D" },
+  section: { fontSize: 18, fontWeight: "600", color: "#20362D" },
   sectionMeta: { fontSize: 11, color: "#8C9890" },
   steps: {
     paddingHorizontal: 16,
     backgroundColor: "#FAFBF8",
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: "#EDF0EB",
   },
@@ -300,14 +299,14 @@ const styles = StyleSheet.create({
   },
   stepNumberText: { fontSize: 10, fontWeight: "600", color: "#708B7B" },
   stepText: { flex: 1, fontSize: 14, lineHeight: 22, color: "#42584A" },
-  tips: { backgroundColor: "#FBF6ED", borderRadius: 18, padding: 16, gap: 8 },
+  tips: { backgroundColor: "#FBF6ED", borderRadius: 22, padding: 16, gap: 8 },
   tipHead: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     marginBottom: 3,
   },
-  tipTitle: { fontSize: 13, fontWeight: "500", color: "#806342" },
+  tipTitle: { fontSize: 13, fontWeight: "600", color: "#806342" },
   tipRow: { flexDirection: "row", gap: 8 },
   tipBullet: { color: "#B39772" },
   tipText: { flex: 1, fontSize: 12, lineHeight: 19, color: "#8C775C" },
@@ -334,7 +333,7 @@ const styles = StyleSheet.create({
   },
   timer: {
     fontSize: 33,
-    fontWeight: "500",
+    fontWeight: "600",
     fontVariant: ["tabular-nums"],
     letterSpacing: -1,
     color: "#274638",
@@ -350,7 +349,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  ctaLabel: { color: "#FFFFFF", fontSize: 14, fontWeight: "500" },
+  ctaLabel: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
   progressTrack: {
     height: 3,
     backgroundColor: "#E9EFE9",
@@ -363,10 +362,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 22,
     backgroundColor: "#EBF5EC",
   },
   flex: { flex: 1, gap: 4 },
-  completeTitle: { fontSize: 15, fontWeight: "500", color: "#315F43" },
+  completeTitle: { fontSize: 15, fontWeight: "600", color: "#315F43" },
   bodyText: { fontSize: 12, lineHeight: 18, color: "#69816F" },
 });

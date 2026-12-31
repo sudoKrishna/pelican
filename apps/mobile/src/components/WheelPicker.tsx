@@ -100,6 +100,6 @@ const styles = StyleSheet.create({
   labelOn: {
     color: onboarding.ink,
     fontSize: 18,
-    fontWeight: "500",
+    fontWeight: "600",
   },
 });

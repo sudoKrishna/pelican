@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     padding: 16,
     gap: 8,
-    backgroundColor: onboarding.canvas,
+    backgroundColor: "transparent",
   },
   handle: {
     alignSelf: "center",
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   },
   row: {
     minHeight: 52,
-    borderRadius: 16,
+    borderRadius: 20,
     paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
@@ -121,13 +121,13 @@ const styles = StyleSheet.create({
   code: {
     width: 28,
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: 0.4,
     color: onboarding.subtitle,
   },
   rowLabel: {
     fontSize: 17,
-    fontWeight: "500",
+    fontWeight: "600",
     color: onboarding.ink,
   },
   rowLabelSelected: {

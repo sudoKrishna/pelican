@@ -60,13 +60,13 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   row: {
     backgroundColor: editorial.surface,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 14,
     gap: 8,
   },
   meta: { flexDirection: "row", justifyContent: "space-between" },
-  label: { fontSize: 15, fontWeight: "500", color: editorial.ink },
-  score: { fontSize: 15, fontWeight: "500", color: editorial.peach },
+  label: { fontSize: 15, fontWeight: "600", color: editorial.ink },
+  score: { fontSize: 15, fontWeight: "600", color: editorial.peach },
   track: {
     height: 6,
     borderRadius: 999,
@@ -80,6 +80,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  moreLabel: { fontSize: 12, color: editorial.muted, fontWeight: "500" },
+  moreLabel: { fontSize: 12, color: editorial.muted, fontWeight: "600" },
   guide: { fontSize: 13, lineHeight: 19, color: editorial.ink },
 });

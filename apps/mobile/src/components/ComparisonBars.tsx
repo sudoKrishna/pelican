@@ -67,14 +67,14 @@ const styles = StyleSheet.create({
   col: { alignItems: "center", gap: 10, width: 120 },
   bar: {
     width: 92,
-    borderRadius: 16,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "flex-end",
     paddingBottom: 12,
   },
   barMuted: { backgroundColor: onboarding.surface },
   barInk: { backgroundColor: onboarding.ink },
-  mutedValue: { fontSize: 18, fontWeight: "500", color: onboarding.subtitle },
+  mutedValue: { fontSize: 18, fontWeight: "600", color: onboarding.subtitle },
   inkValue: { fontSize: 22, fontWeight: "600", color: onboarding.inkText },
   label: {
     fontSize: 13,

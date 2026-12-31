@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     left: 16,
     paddingVertical: 8,
     paddingHorizontal: 10,
-    borderRadius: 16,
+    borderRadius: 20,
     backgroundColor: "#FFFFFFDD",
   },
   badgeLabel: {
@@ -98,6 +98,6 @@ const styles = StyleSheet.create({
   switchLabel: { fontSize: 13, color: editorial.subtitle },
   selectedLabel: { color: "#FFFFFF" },
   caption: { padding: 18, gap: 6 },
-  title: { fontSize: 18, fontWeight: "500", color: editorial.ink },
+  title: { fontSize: 18, fontWeight: "600", color: editorial.ink },
   note: { fontSize: 12, lineHeight: 18, color: editorial.subtitle },
 });

@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFFE8",
     paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 18,
+    borderRadius: 22,
   },
   badgeText: {
     color: "#42646A",
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     lineHeight: 23,
-    fontWeight: "500",
+    fontWeight: "600",
     color: "#203C33",
   },
   controls: { flexDirection: "row", gap: 8 },
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#294E43",
     borderRadius: 25,
   },
-  primaryLabel: { color: "#FFFFFF", fontSize: 14, fontWeight: "500" },
+  primaryLabel: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
   button: {
     minWidth: 52,
     minHeight: 46,
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   buttonSelected: { backgroundColor: "#DCEBE2" },
-  buttonLabel: { fontSize: 13, color: "#315F50", fontWeight: "500" },
+  buttonLabel: { fontSize: 13, color: "#315F50", fontWeight: "600" },
   note: {
     fontSize: 11,
     lineHeight: 17,

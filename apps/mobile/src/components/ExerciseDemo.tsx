@@ -189,6 +189,6 @@ const styles = StyleSheet.create({
     borderColor: editorial.hairline,
     paddingHorizontal: 14,
   },
-  chipLabel: { fontSize: 13, color: editorial.ink, fontWeight: "500" },
+  chipLabel: { fontSize: 13, color: editorial.ink, fontWeight: "600" },
   note: { fontSize: 12, lineHeight: 18, color: editorial.subtitle },
 });

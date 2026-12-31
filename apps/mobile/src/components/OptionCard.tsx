@@ -44,10 +44,10 @@ export function OptionCard({
 const styles = StyleSheet.create({
   card: {
     minHeight: 68,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: onboarding.border,
-    backgroundColor: onboarding.canvas,
+    backgroundColor: "transparent",
     paddingHorizontal: 16,
     paddingVertical: 14,
     flexDirection: "row",
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, minWidth: 0 },
   title: {
     fontSize: 17,
-    fontWeight: "500",
+    fontWeight: "600",
     color: onboarding.ink,
     letterSpacing: -0.2,
   },

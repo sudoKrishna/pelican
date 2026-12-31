@@ -16,6 +16,9 @@ import peanutButter from "../assets/food/food-peanut-butter.jpg";
 import poha from "../assets/food/food-poha.jpg";
 import rajmaRice from "../assets/food/food-rajma-rice.jpg";
 import roti from "../assets/food/food-roti.jpg";
+import proteinIcon from "../assets/food/macro-protein.jpg";
+import carbsIcon from "../assets/food/macro-carbs.jpg";
+import fatsIcon from "../assets/food/macro-fats.jpg";
 import salad from "../assets/food/food-salad.jpg";
 import shake from "../assets/food/food-shake.jpg";
 import sprouts from "../assets/food/food-sprouts.jpg";
@@ -42,6 +45,12 @@ export const FOOD_ICONS: Record<FoodIconKey, ImageSourcePropType> = {
   poha,
   "rajma-rice": rajmaRice,
   omelette,
+};
+
+export const MACRO_ICONS = {
+  protein: proteinIcon,
+  carbs: carbsIcon,
+  fats: fatsIcon,
 };
 
 export function foodIconSource(

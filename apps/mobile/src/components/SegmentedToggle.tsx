@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   pillOn: {
-    backgroundColor: onboarding.canvas,
+    backgroundColor: "transparent",
     shadowColor: "#000000",
     shadowOpacity: 0.08,
     shadowRadius: 8,

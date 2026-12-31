@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     borderColor: onboarding.border,
     paddingTop: 12,
     paddingBottom: 12,
-    backgroundColor: onboarding.canvas,
+    backgroundColor: "transparent",
   },
   meta: {
     paddingHorizontal: 16,
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   },
   metaLabel: {
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: "600",
     color: onboarding.subtitle,
   },
   axisY: {
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   },
   milestone: {
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: "600",
     color: onboarding.ink,
   },
 });

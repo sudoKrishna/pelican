@@ -143,11 +143,11 @@ const styles = StyleSheet.create({
     letterSpacing: 1.3,
     color: editorial.muted,
     textTransform: "uppercase",
-    fontWeight: "500",
+    fontWeight: "600",
   },
   title: {
     fontSize: 32,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -0.8,
     color: editorial.ink,
   },
@@ -161,12 +161,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   chipOn: { backgroundColor: editorial.ink, borderColor: editorial.ink },
-  chipLabel: { fontSize: 13, fontWeight: "500", color: editorial.ink },
+  chipLabel: { fontSize: 13, fontWeight: "600", color: editorial.ink },
   chipLabelOn: { color: "#FFFFFF" },
   section: {
     marginTop: 6,
     fontSize: 16,
-    fontWeight: "500",
+    fontWeight: "600",
     color: editorial.ink,
   },
   drill: {
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#315F50",
   },
-  drillTitle: { fontSize: 16, fontWeight: "500", color: editorial.ink },
+  drillTitle: { fontSize: 16, fontWeight: "600", color: editorial.ink },
   drillMeta: { marginTop: 2, fontSize: 12, color: editorial.subtitle },
   item: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -211,6 +211,6 @@ const styles = StyleSheet.create({
     color: editorial.muted,
     textTransform: "uppercase",
   },
-  itemTitle: { fontSize: 15, fontWeight: "500", color: editorial.ink },
+  itemTitle: { fontSize: 15, fontWeight: "600", color: editorial.ink },
   itemDetail: { fontSize: 13, lineHeight: 18, color: editorial.subtitle },
 });

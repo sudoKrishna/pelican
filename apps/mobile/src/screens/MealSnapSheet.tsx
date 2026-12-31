@@ -775,12 +775,12 @@ function Macro({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: editorial.canvas },
+  root: { flex: 1, backgroundColor: "transparent" },
   head: { paddingHorizontal: 20, paddingTop: 8, gap: 8 },
   close: { color: editorial.subtitle },
   title: {
     fontSize: 32,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -0.8,
     color: editorial.ink,
   },
@@ -795,7 +795,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryLabel: { color: "#FFFFFF", fontWeight: "500" },
+  primaryLabel: { color: "#FFFFFF", fontWeight: "600" },
   secondary: {
     flex: 1,
     height: 46,
@@ -805,7 +805,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  secondaryLabel: { color: editorial.ink, fontWeight: "500" },
+  secondaryLabel: { color: editorial.ink, fontWeight: "600" },
   note: { fontSize: 13, color: editorial.subtitle },
   sample: {
     textAlign: "center",
@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: editorial.surface,
-    borderRadius: 18,
+    borderRadius: 22,
     padding: 14,
     gap: 10,
   },
@@ -829,11 +829,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     color: editorial.ink,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   calories: {
     fontSize: 32,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -0.8,
     color: editorial.ink,
   },
@@ -846,8 +846,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 2,
   },
-  macroLabel: { fontSize: 11, color: editorial.muted, fontWeight: "500" },
-  macroValue: { fontSize: 15, color: editorial.ink, fontWeight: "500" },
+  macroLabel: { fontSize: 11, color: editorial.muted, fontWeight: "600" },
+  macroValue: { fontSize: 15, color: editorial.ink, fontWeight: "600" },
   badge: {
     alignSelf: "flex-start",
     borderRadius: 999,
@@ -857,11 +857,11 @@ const styles = StyleSheet.create({
   badgeGood: { backgroundColor: editorial.peachFill },
   badgeWatch: { backgroundColor: "#FFFFFF" },
   badgeHigh: { backgroundColor: "#FDECEC" },
-  badgeLabel: { fontSize: 12, fontWeight: "500", color: editorial.ink },
+  badgeLabel: { fontSize: 12, fontWeight: "600", color: editorial.ink },
   tip: { fontSize: 13, lineHeight: 18, color: editorial.subtitle },
   item: { gap: 2 },
   foodOption: { paddingVertical: 12, paddingHorizontal: 4, minHeight: 44 },
-  itemName: { fontSize: 14, color: editorial.ink, fontWeight: "500" },
+  itemName: { fontSize: 14, color: editorial.ink, fontWeight: "600" },
   itemMeta: { fontSize: 12, color: editorial.subtitle },
   portion: {
     flexDirection: "row",
@@ -874,7 +874,7 @@ const styles = StyleSheet.create({
   suggest: { flexDirection: "row", alignItems: "center", gap: 10 },
   suggestText: { flex: 1, fontSize: 13, color: editorial.ink },
   manual: { gap: 8, marginTop: 8 },
-  manualTitle: { fontSize: 16, fontWeight: "500", color: editorial.ink },
+  manualTitle: { fontSize: 16, fontWeight: "600", color: editorial.ink },
   input: {
     height: 44,
     borderRadius: 14,

@@ -8,6 +8,7 @@ import {
   type OnboardingState,
 } from "@pelican/shared";
 import { EntitlementProvider } from "./src/entitlement";
+import { ScreenCanvas } from "./src/components/ui";
 import { DashboardScreen } from "./src/screens/DashboardScreen";
 import { OnboardingFlow } from "./src/screens/OnboardingFlow";
 import {
@@ -78,6 +79,7 @@ export default function App() {
             }}
           />
         ) : (
+          <ScreenCanvas>
           <OnboardingFlow
             initial={onboarding}
             onProgress={setOnboarding}
@@ -92,6 +94,7 @@ export default function App() {
               });
             }}
           />
+          </ScreenCanvas>
         )}
       </SafeAreaView>
       </EntitlementProvider>
@@ -100,13 +103,13 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFFFFF" },
+  safe: { flex: 1, backgroundColor: "#F7F6F4" },
   boot: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 18,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F7F6F4",
   },
   bootLogo: { width: 84, height: 84, borderRadius: 22 },
 });
