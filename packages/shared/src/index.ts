@@ -184,3 +184,4 @@ export function toggleMilestoneLocally(
 }
 
 export * from "./meal-correction.js";
+export * from "./meal-recognize.js";

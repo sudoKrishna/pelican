@@ -2,6 +2,8 @@ import {revokeSession} from "./looks-data.js";
 import { Hono } from "hono";
 import {
   analyzeMealSchema,
+  mealCorrectionSchema,
+  mealDescriptionKey,
   authSessionRequestSchema,
   generateMealPlanSchema,
   startTrialSchema,
@@ -283,6 +285,20 @@ v1.post("/meals/analyze", async (c) => {
     limitKey: "snapMealsPerDay",
   });
   return c.json(await analyzeUserMeal(c.get("user"), parsed.data));
+});
+
+v1.post("/meals/corrections", async (c) => {
+  const parsed = mealCorrectionSchema.safeParse(await readBody(c));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid payload", details: parsed.error.flatten() }, 400);
+  }
+  const { recordMealCorrection } = await import("./meal-corrections.js");
+  const saved = await recordMealCorrection({
+    userId: c.get("user").id,
+    descriptionKey: mealDescriptionKey({ nameHint: parsed.data.description }),
+    toFoodId: parsed.data.toFoodId,
+  });
+  return c.json(saved);
 });
 
 v1.post("/meals", async (c) => {

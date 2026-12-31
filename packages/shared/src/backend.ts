@@ -395,8 +395,18 @@ export const mealItemSchema = z.object({
   oily: z.boolean().optional(),
   sweet: z.boolean().optional(),
   foodId: z.string().optional(),
+  grams: z.number().nonnegative().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  checkThis: z.boolean().optional(),
+  description: z.string().optional(),
   candidates: z
-    .array(z.object({ name: z.string(), confidence: z.number() }))
+    .array(
+      z.object({
+        name: z.string(),
+        confidence: z.number(),
+        foodId: z.string().optional(),
+      }),
+    )
     .optional(),
 });
 export type MealItem = z.infer<typeof mealItemSchema>;
@@ -447,15 +457,19 @@ export const mealAnalysisSchema = z.object({
   summary: z.string().min(1),
   suggestions: z.array(mealSuggestionSchema),
   scoringMode: z.enum(["deterministic", "vision"]),
+  confidence: z.number().min(0).max(1).optional(),
 });
 export type MealAnalysis = z.infer<typeof mealAnalysisSchema>;
 
 export const analyzeMealSchema = z
   .object({
     photoBase64: z.string().min(1).optional(),
+    photoBase64Second: z.string().min(1).optional(),
     photoUrl: z.string().min(1).optional(),
     description: z.string().min(1).optional(),
     hints: z.array(z.string().min(1)).max(8).optional(),
+    mealSlot: z.enum(["breakfast", "lunch", "dinner", "snack"]).optional(),
+    cuisine: z.enum(["north", "south", "west", "east"]).optional(),
     diet: z
       .enum([
         "balanced",
@@ -475,6 +489,13 @@ export const analyzeMealSchema = z
     { message: "Provide a meal photo or description" },
   );
 export type AnalyzeMealInput = z.infer<typeof analyzeMealSchema>;
+
+export const mealCorrectionSchema = z.object({
+  description: z.string().min(1).max(240),
+  fromFoodId: z.string().min(1).optional(),
+  toFoodId: z.string().min(1),
+});
+export type MealCorrectionInput = z.infer<typeof mealCorrectionSchema>;
 
 export const createMealSchema = z
   .object({

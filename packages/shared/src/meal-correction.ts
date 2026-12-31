@@ -4,11 +4,13 @@ import {
   type MealItem,
 } from "./backend.js";
 import type { IndianFood } from "./indian-foods.js";
+import { estimatePortionGrams } from "./meal-recognize.js";
 
 export function mealItemFromFood(food: IndianFood): MealItem {
   return {
     name: food.name,
     portion: food.serving,
+    grams: estimatePortionGrams({ portion: food.serving, food }),
     calories: food.calories,
     proteinGrams: food.proteinGrams,
     carbGrams: food.carbGrams,

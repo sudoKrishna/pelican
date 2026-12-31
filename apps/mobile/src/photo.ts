@@ -6,9 +6,9 @@ export async function compressPhoto(
   try {
     const result = await ImageManipulator.manipulateAsync(
       uri,
-      [{ resize: { width: 768 } }],
+      [{ resize: { width: 1024 } }],
       {
-        compress: 0.7,
+        compress: 0.8,
         format: ImageManipulator.SaveFormat.JPEG,
         base64: true,
       },

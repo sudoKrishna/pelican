@@ -117,6 +117,25 @@ After a face scan, Scan and the scan result open a Concern Map. DeepSeek reports
 
 DeepSeek is the primary provider (`https://api.deepseek.com`, Chat Completions, `deepseek-flash`). Face scans, Looks Coach, snap-a-meal, and meal plans fall back to OpenAI/xAI when those keys exist, then to deterministic logic. The API never logs keys or photos.
 
+Snap a meal uses two vision stages. Stage 1 describes each item. Stage 2 chooses a `dish_id` from the 30 nearest Indian dishes, or `unknown`. `MEAL_VISION_PROVIDER` selects the provider. `MEAL_VISION_ENSEMBLE=true` runs a second provider when that key is set.
+
+### Meal photo eval
+
+Do not commit meal photos. Build a private folder of your own plates and name each file `<label>__anything.jpg`. Use `+` for more than one dish, for example `aloo-sabzi+poori+suji-halwa__lunch.jpg`.
+
+```bash
+pnpm --filter @pelican/api exec tsx scripts/meal-eval.ts --dir /path/to/meal-photos
+```
+
+The script prints item-level precision, recall, and top-3 accuracy for the active provider. Without `--dir`, it scores the synthetic fixtures used in CI.
+
+Public Indian food photo sets, with licenses to check before download:
+
+- [Indian Food Images](https://www.kaggle.com/datasets/iamsouravbanerjee/indian-food-images-dataset) on Kaggle. Check the dataset license on the Kaggle page before use.
+- [Food-101](https://data.vision.ee.ethz.ch/cvl/datasets_extra/food-101/) includes a few Indian dishes and is released for research use. See the dataset page for terms.
+
+These sets are optional references. The eval is meant to run on the user's own meal photos.
+
 ## Build, lint, and types
 
 ```bash

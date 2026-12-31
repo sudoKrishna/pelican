@@ -56,45 +56,89 @@ it("does not silently fall back to a different provider when the selected key is
   assert.equal(called, false);
   assert.deepEqual(result.items, []);
 });
-it("preserves visible food identities and portion nutrition without promoting alternative candidates", async () => {
+it("corrects a dal guess to aloo sabzi and keeps poori and halwa separate", async () => {
   process.env.DEEPSEEK_API_KEY = "test-key";
-  const items = [
-    {
-      name: "Unidentified potato dish",
-      candidates: [{ name: "paneer", confidence: 0.1 }],
-    },
-    { name: "Rice" },
-    { name: "Puri" },
-    { name: "Suji halwa" },
-  ].map((item) => ({
-    ...item,
-    portion: "half serving",
-    calories: 100,
-    proteinGrams: 2,
-    carbGrams: 15,
-    fatGrams: 3,
-  }));
+  let calls = 0;
   globalThis.fetch = async (_url, init) => {
+    calls += 1;
     const body = JSON.parse(String(init?.body));
-    assert.ok(
-      body.messages[1].content.some(
-        (part: { type: string }) => part.type === "image_url",
-      ),
-    );
+    if (calls === 1) {
+      assert.ok(
+        body.messages[1].content.some(
+          (part: { type: string }) => part.type === "image_url",
+        ),
+      );
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  items: [
+                    {
+                      color: "yellow",
+                      texture: "thin liquid gravy",
+                      shape: "potato cubes",
+                      container: "katori",
+                      cooking: "oily curry",
+                      taste: "savory",
+                      portion: "1 katori",
+                      nameHint: "dal",
+                    },
+                    {
+                      color: "golden",
+                      texture: "fried puffed",
+                      shape: "round bread",
+                      container: "plate",
+                      cooking: "fried",
+                      taste: "savory",
+                      portion: "2 pieces",
+                      nameHint: "roti",
+                    },
+                    {
+                      color: "brown",
+                      texture: "glossy grainy",
+                      shape: "pudding",
+                      container: "katori",
+                      cooking: "ghee",
+                      taste: "sweet",
+                      portion: "1 katori",
+                      nameHint: "halwa",
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      );
+    }
     return new Response(
       JSON.stringify({
-        choices: [{ message: { content: JSON.stringify({ items }) } }],
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                choices: [
+                  { index: 0, dish_id: "dal-tadka", confidence: 0.5 },
+                  { index: 1, dish_id: "roti", confidence: 0.5 },
+                  { index: 2, dish_id: "suji-halwa", confidence: 0.8 },
+                ],
+              }),
+            },
+          },
+        ],
       }),
     );
   };
   const result = await analyzeMealPhoto(input);
   assert.equal(result.scoringMode, "vision");
   assert.deepEqual(
-    result.items.map((item) => item.name),
-    items.map((item) => item.name),
+    result.items.map((item) => item.foodId),
+    ["aloo-sabzi", "poori", "suji-halwa"],
   );
-  assert.equal(result.totals.calories, 400);
-  assert.equal(result.items[3]?.sweet, true);
+  assert.equal(result.items[2]?.sweet, true);
+  assert.ok((result.items[0]?.grams ?? 0) > 0);
 });
 
 it("mobile fallback refuses to infer meals from photo filenames or diet", async () => {

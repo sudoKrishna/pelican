@@ -11,68 +11,17 @@ import {
   type FoodIconKey,
   type MealAnalysis,
   type MealSuggestion,
+  type MealCorrectionCount,
   type UserProfile,
 } from "@pelican/shared";
 import { z } from "zod";
-import { deepseekApiKey, deepseekJson, toImageDataUrl, type ChatMessage } from "./deepseek.js";
-
-function mealVisionProvider(): "deepseek" | "openai" | "xai" {
-  const value = process.env.MEAL_VISION_PROVIDER?.trim().toLowerCase();
-  if (value === "openai" || value === "xai") {
-    return value;
-  }
-  return "deepseek";
-}
-
-async function mealVisionJson(input: {
-  provider: "deepseek" | "openai" | "xai";
-  messages: ChatMessage[];
-}): Promise<unknown> {
-  if (input.provider === "deepseek") {
-    return deepseekJson({
-      timeoutMs: 25_000,
-      temperature: 0.2,
-      maxTokens: 1800,
-      messages: input.messages,
-    });
-  }
-  const apiKey =
-    input.provider === "openai" ? process.env.OPENAI_API_KEY : process.env.XAI_API_KEY;
-  if (!apiKey) {
-    return null;
-  }
-  const endpoint =
-    input.provider === "openai"
-      ? "https://api.openai.com/v1/chat/completions"
-      : "https://api.x.ai/v1/chat/completions";
-  const model = input.provider === "openai" ? "gpt-4o-mini" : "grok-2-vision-latest";
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      signal: AbortSignal.timeout(25_000),
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: input.messages,
-      }),
-    });
-    if (!response.ok) {
-      return null;
-    }
-    const payload = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = payload.choices?.[0]?.message?.content;
-    return content ? JSON.parse(content) : null;
-  } catch {
-    return null;
-  }
-}
+import { toImageDataUrl } from "./deepseek.js";
+import {
+  mealProviderReady,
+  mealVisionJson,
+  mealVisionProvider,
+  recognizeMealPhoto,
+} from "./meals-pipeline.js";
 
 const suggestionInputSchema = z.union([
   z.string().min(1),
@@ -333,6 +282,7 @@ export async function analyzeMealPhoto(input: {
   payload: AnalyzeMealInput;
   consumedCalories: number;
   consumedProtein: number;
+  corrections?: MealCorrectionCount[];
 }): Promise<MealAnalysis> {
   const fallback = fallbackAnalysis({
     description: input.payload.description,
@@ -351,14 +301,7 @@ export async function analyzeMealPhoto(input: {
     fallback.summary = "Photo analysis is unavailable. Try again or enter the foods on your plate.";
   }
 
-  const providerReady =
-    mealVisionProvider() === "deepseek"
-      ? Boolean(deepseekApiKey())
-      : Boolean(
-          mealVisionProvider() === "openai"
-            ? process.env.OPENAI_API_KEY
-            : process.env.XAI_API_KEY,
-        );
+  const providerReady = mealProviderReady();
   if (!providerReady) {
     console.info("[meal] vision ran=false reason=no-key");
     if (input.payload.photoBase64 || input.payload.photoUrl) {
@@ -374,6 +317,9 @@ export async function analyzeMealPhoto(input: {
   const image =
     (input.payload.photoBase64 ? toImageDataUrl(input.payload.photoBase64) : null) ??
     (input.payload.photoUrl ? toImageDataUrl(input.payload.photoUrl) : null);
+  const secondImage = input.payload.photoBase64Second
+    ? toImageDataUrl(input.payload.photoBase64Second)
+    : null;
 
   if ((input.payload.photoBase64 || input.payload.photoUrl) && !image && !input.payload.description) {
     return {
@@ -384,6 +330,22 @@ export async function analyzeMealPhoto(input: {
 
   if (!image && !input.payload.description) {
     return fallback;
+  }
+
+  if (image) {
+    const recognized = await recognizeMealPhoto({
+      images: secondImage ? [image, secondImage] : [image],
+      payload: input.payload,
+      corrections: input.corrections ?? [],
+    });
+    if (recognized) {
+      return recognized;
+    }
+    return {
+      ...fallback,
+      summary:
+        "The photo could not be read clearly. Try another photo or enter the foods on your plate.",
+    };
   }
 
   const remainingCalories =

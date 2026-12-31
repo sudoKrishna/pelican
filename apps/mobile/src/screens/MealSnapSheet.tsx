@@ -19,7 +19,8 @@ import {
   type MealAnalysis,
 } from "@pelican/shared";
 import samplePlate from "../../assets/food/food-dal-rice-bowl.jpg";
-import { analyzeMealRemote, logMealRemote } from "../api";
+import { analyzeMealRemote, logMealRemote, saveMealCorrectionRemote } from "../api";
+import { assessMealPhoto } from "../photoQuality";
 import { FoodThumb } from "../components/FoodThumb";
 import { SCAN_MIN_MS, ScanAnimation } from "../components/ScanAnimation";
 import { hapticLight, hapticSuccess } from "../haptics";
@@ -30,7 +31,9 @@ import { useReduceMotion } from "../reduceMotion";
 import { waitForScanCycle } from "../scanTiming";
 import { editorial } from "../theme";
 
-type Phase = "pick" | "scanning" | "result";
+type Phase = "pick" | "guide" | "review" | "scanning" | "result";
+type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
+type Cuisine = "north" | "south" | "west" | "east";
 
 export function MealSnapSheet({
   diet,
@@ -58,8 +61,12 @@ export function MealSnapSheet({
   const [correcting, setCorrecting] = useState<number | null>(null);
   const [foodSearch, setFoodSearch] = useState("");
   const [saving, setSaving] = useState(false);
+  const [mealSlot, setMealSlot] = useState<MealSlot | null>(null);
+  const [cuisine, setCuisine] = useState<Cuisine | null>(null);
+  const [secondUri, setSecondUri] = useState<string | null>(null);
+  const [pendingMode, setPendingMode] = useState<"camera" | "library">("camera");
 
-  async function analyzePhoto(uri: string) {
+  async function analyzePhoto(uri: string, second?: string | null) {
     setPhotoUri(uri);
     setPhase("scanning");
     setNote(null);
@@ -82,9 +89,13 @@ export function MealSnapSheet({
             "This photo could not be opened. Choose another photo or enter the foods below.";
         } else {
           setPhotoUri(compressed.uri);
+          const secondPhoto = second ? await photoPayload(second) : null;
           const remote = await analyzeMealRemote({
             photoBase64: compressed.base64,
+            photoBase64Second: secondPhoto?.base64,
             diet,
+            mealSlot: mealSlot ?? undefined,
+            cuisine: cuisine ?? undefined,
           });
           if (
             remote.ok &&
@@ -109,6 +120,10 @@ export function MealSnapSheet({
 
     await waitForScanCycle(startedAt, reduceMotion ? 900 : SCAN_MIN_MS);
     void hapticSuccess();
+    const low = next.items.findIndex((item) => item.checkThis);
+    if (low >= 0) {
+      setCorrecting(low);
+    }
     setAnalysis({
       ...next,
       items: next.items.map((item) => ({
@@ -123,7 +138,7 @@ export function MealSnapSheet({
     setPhase("result");
   }
 
-  async function pick(mode: "camera" | "library") {
+  async function pick(mode: "camera" | "library", asSecond = false) {
     void hapticLight();
     setNote(null);
     try {
@@ -149,9 +164,23 @@ export function MealSnapSheet({
             });
       const uri = result.canceled ? null : result.assets[0]?.uri;
       if (!uri) {
+        setPhase(asSecond ? "review" : "pick");
         return;
       }
-      await analyzePhoto(uri);
+      const quality = await assessMealPhoto(uri);
+      if (!quality.ok) {
+        setNote(quality.reason);
+        setPhase(asSecond ? "review" : "pick");
+        return;
+      }
+      if (asSecond) {
+        setSecondUri(uri);
+        setPhase("review");
+        return;
+      }
+      setPhotoUri(uri);
+      setSecondUri(null);
+      setPhase("review");
     } catch {
       setNote(
         "Something went wrong. View demo plate or log the meal manually.",
@@ -244,12 +273,63 @@ export function MealSnapSheet({
             {note}
           </Text>
         ) : null}
+        {phase === "guide" ? (
+          <View style={styles.manual}>
+            <Text style={styles.manualTitle}>Before the shot</Text>
+            <Text style={styles.note}>Hold the phone top-down, use good light, and keep the whole plate in frame.</Text>
+            <Pressable
+              style={styles.primary}
+              onPress={() => void pick(pendingMode)}
+            >
+              <Text style={styles.primaryLabel}>Open camera</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {phase === "review" && photoUri ? (
+          <View style={styles.manual}>
+            <Text style={styles.manualTitle}>Ready to analyze</Text>
+            <Text style={styles.note}>
+              {secondUri ? "Two angles added." : "Add a second angle if the plate is crowded."}
+            </Text>
+            <View style={styles.actions}>
+              <Pressable
+                style={styles.secondary}
+                onPress={() => void pick("camera", true)}
+              >
+                <Text style={styles.secondaryLabel}>Second angle</Text>
+              </Pressable>
+              <Pressable
+                style={styles.primary}
+                onPress={() => void analyzePhoto(photoUri, secondUri)}
+              >
+                <Text style={styles.primaryLabel}>Analyze plate</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         {phase === "pick" ? (
           <>
+            <ChipRow
+              label="Meal"
+              options={["breakfast", "lunch", "dinner", "snack"]}
+              value={mealSlot}
+              onChange={setMealSlot}
+            />
+            <ChipRow
+              label="Cuisine"
+              options={["north", "south", "west", "east"]}
+              value={cuisine}
+              onChange={setCuisine}
+            />
             <View style={styles.actions}>
               <Pressable
                 style={styles.primary}
-                onPress={() => void pick("camera")}
+                onPress={() => {
+                  setPendingMode("camera");
+                  setPhase("guide");
+                }}
               >
                 <Text style={styles.primaryLabel}>Take photo</Text>
               </Pressable>
@@ -280,15 +360,23 @@ export function MealSnapSheet({
             onPortion={setPortion}
             correcting={correcting}
             onCorrect={setCorrecting}
-            onPick={(index, to) => {
+              onPick={(index, to) => {
               const food = matchIndianFood(to);
               if (!food) return;
+              const previous = analysis.items[index];
               const items = [...analysis.items];
               if (index === -1) items.push(mealItemFromFood(food));
               else items[index] = mealItemFromFood(food);
               setAnalysis(recalculateMeal(analysis, items));
               setLocalEstimate(true);
               setCorrecting(null);
+              if (previous) {
+                void saveMealCorrectionRemote({
+                  description: previous.description ?? previous.name,
+                  fromFoodId: previous.foodId,
+                  toFoodId: food.id,
+                });
+              }
             }}
             onRemove={(index) => {
               setAnalysis(
@@ -476,6 +564,11 @@ function MealResultCard({
         <Image source={samplePlate} style={styles.photo} />
       ) : null}
       <Text style={styles.summary}>{analysis.summary}</Text>
+      {analysis.confidence != null ? (
+        <Text style={styles.itemMeta}>
+          Confidence {Math.round(analysis.confidence * 100)}%
+        </Text>
+      ) : null}
       <Text style={styles.calories}>{Math.round(shownCalories)} kcal</Text>
       <View style={styles.macros}>
         <Macro
@@ -531,11 +624,13 @@ function MealResultCard({
             <View style={{ flex: 1 }}>
               <Text style={styles.itemName}>
                 {item.name} · {item.portion}
+                {item.grams ? ` · ${Math.round(item.grams * portion)} g` : ""}
               </Text>
               <Text style={styles.itemMeta}>
                 {Math.round(item.calories * portion)} kcal
                 {item.oily ? " · oily" : ""}
                 {item.sweet ? " · sweet" : ""}
+                {item.checkThis ? " · Check this" : ""}
               </Text>
             </View>
           </View>
@@ -556,8 +651,17 @@ function MealResultCard({
               <Text style={styles.itemMeta}>Remove</Text>
             </Pressable>
           </View>
-          {correcting === index ? (
+          {correcting === index || item.checkThis ? (
             <View>
+              {(item.candidates ?? []).slice(0, 3).map((candidate) => (
+                <Pressable
+                  key={`${candidate.foodId ?? candidate.name}`}
+                  style={styles.foodOption}
+                  onPress={() => onPick?.(index, candidate.name)}
+                >
+                  <Text style={styles.itemName}>{candidate.name}</Text>
+                </Pressable>
+              ))}
               <TextInput
                 value={correctionSearch}
                 onChangeText={setCorrectionSearch}
@@ -627,6 +731,37 @@ function MealResultCard({
         <Text style={styles.sample}>Scan another meal</Text>
       </Pressable>
     </Animated.View>
+  );
+}
+
+function ChipRow<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: T[];
+  value: T | null;
+  onChange: (value: T | null) => void;
+}) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={styles.itemMeta}>{label}</Text>
+      <View style={styles.actions}>
+        {options.map((option) => (
+          <Pressable
+            key={option}
+            style={value === option ? styles.primary : styles.secondary}
+            onPress={() => onChange(value === option ? null : option)}
+          >
+            <Text style={value === option ? styles.primaryLabel : styles.secondaryLabel}>
+              {option}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
 

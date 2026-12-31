@@ -550,11 +550,13 @@ export async function analyzeUserMeal(
 ): Promise<MealAnalysis> {
   const date = todayIso();
   const current = await ensureDebloat(user, date);
+  const { listMealCorrections } = await import("./meal-corrections.js");
   return analyzeMealPhoto({
     user: publicUser(user),
     payload,
     consumedCalories: current.calories,
     consumedProtein: current.proteinGrams,
+    corrections: await listMealCorrections(user.id),
   });
 }
 
