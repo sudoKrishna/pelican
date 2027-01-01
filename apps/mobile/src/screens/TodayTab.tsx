@@ -1,39 +1,43 @@
-import { useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import {
-  pickNextUp,
-  waterTargetMl,
-  type CustomPlan,
-  type FaceScanResult,
-  type OnboardingAnswers,
-} from "@pelican/shared";
+import { useMemo, useState } from "react";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import type { CustomPlan, FaceScanResult, OnboardingAnswers } from "@pelican/shared";
 import { FoodThumb } from "../components/FoodThumb";
-import { Glyph } from "../components/Glyph";
+import { Card, CountUp, PressScale, Ring } from "../components/ui";
 import { hapticLight } from "../haptics";
-import {
-  buildDailyChecklist,
-  currentStreak,
-  type DrillId,
-} from "../protocol";
+import { MACRO_ICONS } from "../foodIcons";
+import type { DrillId } from "../protocol";
 import type { DailyState } from "../storage";
 import { todayKey } from "../storage";
-import { editorial } from "../theme";
+import { tokens } from "../theme";
 import pelicanLogo from "../../assets/pelican-logo.jpg";
 
+const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+
+function weekDays(anchor: Date) {
+  const start = new Date(anchor);
+  start.setDate(anchor.getDate() - anchor.getDay());
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return date;
+  });
+}
+
+function mealIcon(label: string) {
+  const value = label.toLowerCase();
+  if (value.includes("roti") || value.includes("poori")) return "roti" as const;
+  if (value.includes("rice") || value.includes("dal")) return "dal-rice-bowl" as const;
+  if (value.includes("egg")) return "eggs" as const;
+  if (value.includes("paneer")) return "paneer-tofu" as const;
+  return "salad" as const;
+}
+
 export function TodayTab({
-  answers,
   plan,
-  scan,
   daily,
-  scans,
-  onToggle,
   onAddWater,
-  onLogMeal,
-  onOpenScan,
   onOpenPlan,
-  onOpenRoutine,
-  onOpenProfile,
-  onStartDrill,
+  onOpenCoach,
 }: {
   answers: OnboardingAnswers;
   plan: CustomPlan;
@@ -47,219 +51,201 @@ export function TodayTab({
   onOpenPlan: () => void;
   onOpenRoutine: () => void;
   onOpenProfile: () => void;
+  onOpenCoach: () => void;
   onStartDrill: (id: DrillId) => void;
 }) {
-  const [seeAll, setSeeAll] = useState(false);
-  const [now] = useState(() => Date.now());
-  const [hour] = useState(() => new Date().getHours());
-  const checklist = buildDailyChecklist(answers);
-  const steps = checklist.slice(0, 5);
-  const done = steps.filter((item) => daily.checklist[item.id]).length;
-  const waterTarget = waterTargetMl(answers.waterBand);
-  const streak = currentStreak(daily.completedDays, todayKey());
-  const realScans = scans.filter((item) => Boolean(item.frontUri) || Boolean(item.id));
-  const latestReal = realScans[realScans.length - 1];
-  const daysSinceScan = latestReal
-    ? Math.floor((now - new Date(latestReal.scannedAt).getTime()) / 86_400_000)
-    : null;
-  const next = pickNextUp({
-    hasRealScan: realScans.length > 0,
-    daysSinceScan,
-    hour,
-    mealsLogged: daily.meals.length,
-    waterMl: daily.waterMl,
-    waterTargetMl: waterTarget,
-    drillDone: Boolean(daily.checklist["morning-depuff"] || daily.checklist["night-jaw"]),
-    drillTitle: "Morning de-puff",
-    routineRemaining: checklist.filter((item) => !daily.checklist[item.id]).length,
-  });
-
-  function runNext() {
-    void hapticLight();
-    if (next.action === "first-scan" || next.action === "rescan") onOpenScan();
-    else if (next.action === "drill") onStartDrill("lymphatic");
-    else if (next.action === "lunch") onLogMeal();
-    else if (next.action === "water") onAddWater();
-    else onOpenRoutine();
-  }
+  const today = todayKey();
+  const [selected, setSelected] = useState(today);
+  const days = useMemo(() => weekDays(new Date()), []);
+  const kcalLeft = Math.max(0, plan.dailyCalories - daily.calories);
+  const calorieProgress = plan.dailyCalories > 0 ? daily.calories / plan.dailyCalories : 0;
+  const proteinLeft = Math.max(0, plan.proteinGrams - daily.protein);
+  const carbShare = plan.dailyCalories > 0 ? daily.calories / plan.dailyCalories : 0;
+  const viewingToday = selected === today;
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.kicker}>Home</Text>
-          <Text style={styles.title}>Today</Text>
+      <View style={styles.brand}>
+        <Image source={pelicanLogo} style={styles.logo} />
+        <Text style={styles.wordmark}>Pelican</Text>
+      </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.week}>
+        {days.map((date) => {
+          const key = todayKey(date);
+          const active = key === selected;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => {
+                void hapticLight();
+                setSelected(key);
+              }}
+              style={[styles.day, active ? styles.dayOn : null]}
+            >
+              <Text style={[styles.dayName, active ? styles.dayNameOn : null]}>
+                {WEEKDAYS[date.getDay()]}
+              </Text>
+              <Text style={[styles.dayNum, active ? styles.dayNumOn : null]}>{date.getDate()}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <Card style={styles.hero}>
+        <View style={{ flex: 1 }}>
+          <CountUp value={viewingToday ? kcalLeft : plan.dailyCalories} style={styles.kcal} />
+          <Text style={styles.kcalLabel}>kcal left</Text>
         </View>
-        <Pressable style={styles.avatar} onPress={onOpenProfile}>
-          <Image source={pelicanLogo} style={styles.avatarImage} />
+        <Ring progress={viewingToday ? calorieProgress : 0} size={118} stroke={10}>
+          <Text style={styles.ringHint}>{Math.round((viewingToday ? calorieProgress : 0) * 100)}%</Text>
+        </Ring>
+      </Card>
+
+      <View style={styles.macros}>
+        <MacroCard
+          label="Protein"
+          value={viewingToday ? proteinLeft : plan.proteinGrams}
+          unit="g left"
+          progress={plan.proteinGrams ? daily.protein / plan.proteinGrams : 0}
+          color={tokens.color.protein}
+          icon={MACRO_ICONS.protein}
+        />
+        <MacroCard
+          label="Carbs"
+          value={plan.carbGrams}
+          unit="g target"
+          progress={viewingToday ? carbShare : 0}
+          color={tokens.color.carbs}
+          icon={MACRO_ICONS.carbs}
+        />
+        <MacroCard
+          label="Fats"
+          value={plan.fatGrams}
+          unit="g target"
+          progress={viewingToday ? carbShare : 0}
+          color={tokens.color.fats}
+          icon={MACRO_ICONS.fats}
+        />
+      </View>
+
+      <PressScale onPress={onOpenCoach}>
+        <Card style={styles.coachCard}>
+          <Text style={styles.section}>Coach</Text>
+          <Text style={styles.coachCopy}>Ask about today’s plate, scan, or routine.</Text>
+        </Card>
+      </PressScale>
+
+      <View style={styles.sectionRow}>
+        <Text style={styles.section}>Recently uploaded</Text>
+        <Pressable onPress={onOpenPlan}>
+          <Text style={styles.link}>Meal plan</Text>
         </Pressable>
       </View>
 
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Glyph
-            name={
-              next.action === "lunch"
-                ? "camera"
-                : next.action === "water"
-                  ? "droplet"
-                  : next.action === "drill"
-                    ? "play"
-                    : "aperture"
-            }
-            size={28}
-          />
-        </View>
-        <Text style={styles.kicker}>Next up</Text>
-        <Text style={styles.heroTitle}>{next.title}</Text>
-        <Text style={styles.heroDetail}>{next.detail}</Text>
-        <Pressable style={styles.cta} onPress={runNext}>
-          <Text style={styles.ctaLabel}>{next.cta}</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.sectionHead}>
-        <Glyph name="check-circle" size={16} />
-        <Text style={styles.section}>Today's steps</Text>
-        <Text style={styles.progress}>
-          {done}/{steps.length}
-        </Text>
-      </View>
-      {steps.map((item) => {
-        const checked = Boolean(daily.checklist[item.id]);
-        return (
-          <Pressable
-            key={item.id}
-            style={styles.step}
-            onPress={() => onToggle(item.id)}
-          >
-            <View style={[styles.box, checked ? styles.boxOn : null]}>
-              {checked ? <Glyph name="check" size={14} color="#FFFFFF" /> : null}
+      {!viewingToday || daily.meals.length === 0 ? (
+        <Card style={styles.empty}>
+          <Text style={styles.emptyTitle}>Tap + to add your first meal of the day</Text>
+          <View style={styles.skeleton} />
+          <View style={[styles.skeleton, { width: "62%" }]} />
+          <View style={[styles.skeleton, { width: "44%" }]} />
+        </Card>
+      ) : (
+        daily.meals.map((meal) => (
+          <Card key={meal.id} style={styles.meal}>
+            <View style={styles.mealArt}>
+              <FoodThumb iconKey={mealIcon(meal.label)} size={72} />
             </View>
-            <Text style={styles.stepTitle}>{item.title}</Text>
-          </Pressable>
-        );
-      })}
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.mealName}>{meal.label}</Text>
+              <Text style={styles.mealKcal}>{meal.calories} kcal</Text>
+              <Text style={styles.mealMeta}>
+                {meal.protein}g protein · {new Date(meal.loggedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+              </Text>
+            </View>
+          </Card>
+        ))
+      )}
 
-      <View style={styles.tiles}>
-        <Pressable style={styles.tile} onPress={onOpenPlan}>
-          <FoodThumb iconKey="dal-rice-bowl" size={44} />
-          <Text style={styles.tileLabel}>Meal plan</Text>
-        </Pressable>
-        <Pressable style={styles.tile} onPress={onAddWater}>
+      <PressScale onPress={onAddWater}>
+        <Card style={styles.water}>
           <FoodThumb iconKey="water-glass" size={44} />
-          <Text style={styles.tileLabel}>
-            {Math.round(daily.waterMl)} / {waterTarget} ml
-          </Text>
-        </Pressable>
-        <View style={styles.tile}>
-          <Glyph name="zap" size={22} />
-          <Text style={styles.tileLabel}>{streak} day streak</Text>
-        </View>
-      </View>
-
-      <Pressable onPress={() => setSeeAll((value) => !value)}>
-        <Text style={styles.seeAll}>{seeAll ? "Hide details" : "See all"}</Text>
-      </Pressable>
-      {seeAll ? (
-        <View style={styles.details}>
-          <Text style={styles.detailLine}>
-            {plan.dailyCalories} kcal · {plan.proteinGrams}g protein
-          </Text>
-          <Text style={styles.detailLine}>
-            Score {scan.overall.toFixed(1)} · {scan.bottleneckTitle}
-          </Text>
-          {daily.meals.map((meal) => (
-            <Text key={meal.id} style={styles.detailLine}>
-              {meal.label} · {meal.calories} kcal
-            </Text>
-          ))}
-        </View>
-      ) : null}
+          <Text style={styles.waterLabel}>{Math.round(daily.waterMl)} ml water</Text>
+        </Card>
+      </PressScale>
     </ScrollView>
   );
 }
 
+function MacroCard({
+  label,
+  value,
+  unit,
+  progress,
+  color,
+  icon,
+}: {
+  label: string;
+  value: number;
+  unit: string;
+  progress: number;
+  color: string;
+  icon: ImageSourcePropType;
+}) {
+  return (
+    <Card style={styles.macro}>
+      <Image source={icon} style={styles.macroIcon} />
+      <Ring progress={progress} size={42} stroke={4} color={color} />
+      <Text style={styles.macroValue}>{Math.round(value)}</Text>
+      <Text style={styles.macroLabel}>
+        {label} · {unit}
+      </Text>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
-  header: {
-    paddingTop: 8,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  kicker: {
-    fontSize: 12,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: editorial.muted,
-    fontWeight: "500",
-  },
-  title: { fontSize: 32, fontWeight: "500", letterSpacing: -0.8, color: editorial.ink },
-  avatar: { width: 44, height: 44, borderRadius: 22, overflow: "hidden" },
-  avatarImage: { width: 44, height: 44 },
-  hero: {
-    backgroundColor: editorial.surface,
-    borderRadius: 22,
-    padding: 20,
-    gap: 8,
-  },
-  heroIcon: {
-    width: 56,
-    height: 56,
+  content: { paddingHorizontal: 20, paddingBottom: 28, gap: 14 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8 },
+  logo: { width: 36, height: 36, borderRadius: 12 },
+  wordmark: { fontSize: 22, fontWeight: "700", color: tokens.color.ink, letterSpacing: -0.4 },
+  week: { gap: 8, paddingVertical: 4 },
+  day: {
+    width: 46,
+    height: 64,
     borderRadius: 18,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.card,
     alignItems: "center",
     justifyContent: "center",
+    ...tokens.shadow.card,
   },
-  heroTitle: { fontSize: 26, fontWeight: "500", letterSpacing: -0.6, color: editorial.ink },
-  heroDetail: { fontSize: 15, lineHeight: 21, color: editorial.subtitle },
-  cta: {
-    marginTop: 6,
-    height: 52,
-    borderRadius: 999,
-    backgroundColor: editorial.ink,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ctaLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "500" },
-  sectionHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  section: { flex: 1, fontSize: 16, fontWeight: "500", color: editorial.ink },
-  progress: { fontSize: 13, color: editorial.muted },
-  step: {
-    minHeight: 52,
-    borderRadius: 16,
-    backgroundColor: editorial.surface,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  box: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: editorial.hairline,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-  },
-  boxOn: { backgroundColor: editorial.ink, borderColor: editorial.ink },
-  stepTitle: { flex: 1, fontSize: 15, fontWeight: "500", color: editorial.ink },
-  tiles: { flexDirection: "row", gap: 8 },
-  tile: {
-    flex: 1,
-    minHeight: 92,
-    borderRadius: 16,
-    backgroundColor: editorial.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    padding: 8,
-  },
-  tileLabel: { fontSize: 12, fontWeight: "500", color: editorial.ink, textAlign: "center" },
-  seeAll: { textAlign: "center", color: editorial.subtitle, fontSize: 14, paddingVertical: 8 },
-  details: { gap: 6 },
-  detailLine: { fontSize: 13, color: editorial.subtitle },
+  dayOn: { backgroundColor: tokens.color.ink },
+  dayName: { fontSize: 11, color: tokens.color.muted, fontWeight: "600" },
+  dayNameOn: { color: "#FFFFFF" },
+  dayNum: { fontSize: 16, color: tokens.color.ink, fontWeight: "700" },
+  dayNumOn: { color: "#FFFFFF" },
+  hero: { flexDirection: "row", alignItems: "center", paddingVertical: 18 },
+  kcal: { fontSize: 44, fontWeight: "700", color: tokens.color.ink, letterSpacing: -1.4 },
+  kcalLabel: { fontSize: 15, color: tokens.color.secondary, marginTop: 2 },
+  ringHint: { fontSize: 13, fontWeight: "600", color: tokens.color.ink },
+  macros: { flexDirection: "row", gap: 8 },
+  macro: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, paddingHorizontal: 6 },
+  macroIcon: { width: 36, height: 36, borderRadius: 12 },
+  macroValue: { fontSize: 18, fontWeight: "700", color: tokens.color.ink },
+  macroLabel: { fontSize: 10, color: tokens.color.secondary, textAlign: "center" },
+  coachCard: { gap: 4 },
+  coachCopy: { fontSize: 14, color: tokens.color.secondary },
+  sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  section: { fontSize: 18, fontWeight: "700", color: tokens.color.ink },
+  link: { fontSize: 13, color: tokens.color.secondary, fontWeight: "600" },
+  empty: { gap: 10, paddingVertical: 22 },
+  emptyTitle: { fontSize: 16, fontWeight: "600", color: tokens.color.ink },
+  skeleton: { height: 10, borderRadius: 8, backgroundColor: tokens.color.track, width: "86%" },
+  meal: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
+  mealArt: { width: "24%", alignItems: "center" },
+  mealName: { fontSize: 16, fontWeight: "700", color: tokens.color.ink },
+  mealKcal: { fontSize: 14, fontWeight: "600", color: tokens.color.ink },
+  mealMeta: { fontSize: 12, color: tokens.color.secondary },
+  water: { flexDirection: "row", alignItems: "center", gap: 12 },
+  waterLabel: { fontSize: 15, fontWeight: "600", color: tokens.color.ink },
 });

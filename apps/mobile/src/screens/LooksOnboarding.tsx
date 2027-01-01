@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 8,
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: 0.4,
     color: onboarding.muted,
     textTransform: "uppercase",
@@ -236,6 +236,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   chipOn: { backgroundColor: onboarding.ink, borderColor: onboarding.ink },
-  chipLabel: { fontSize: 15, fontWeight: "500", color: onboarding.ink },
+  chipLabel: { fontSize: 15, fontWeight: "600", color: onboarding.ink },
   chipLabelOn: { color: "#FFFFFF" },
 });

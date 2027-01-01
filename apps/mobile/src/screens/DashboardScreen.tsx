@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   FACE_SHAPE_LABELS,
   formatScore,
@@ -24,7 +24,6 @@ import {
   DRILLS,
   buildDailyChecklist,
   type Drill,
-  type DrillId,
 } from "../protocol";
 import {
   appendScan,
@@ -43,10 +42,11 @@ import {
   type CoachMessage,
   type DailyState,
 } from "../storage";
-import { editorial } from "../theme";
+import { ScreenCanvas } from "../components/ui";
+import { tokens } from "../theme";
 import { CoachTab } from "./CoachTab";
-import { MealsTab } from "./MealsTab";
 import { MealPlanScreen } from "./MealPlanScreen";
+import { ProgressTab } from "./ProgressTab";
 import { MealSnapSheet } from "./MealSnapSheet";
 import { PaywallScreen } from "./PaywallScreen";
 import { ProtocolTab } from "./ProtocolTab";
@@ -72,7 +72,9 @@ export function DashboardScreen({
   const [messages, setMessages] = useState<CoachMessage[]>([]);
   const [drill, setDrill] = useState<Drill | null>(null);
   const [exerciseId, setExerciseId] = useState<ExerciseId | null>(null);
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
   const [coachStep, setCoachStep] = useState<number | null>(null);
   const [offline, setOffline] = useState(false);
   const [overlay, setOverlay] = useState<"meal-plan" | "snap" | "paywall" | null>(
@@ -123,7 +125,10 @@ export function DashboardScreen({
         if (!marksDone) {
           setCoachStep(0);
         }
-        setTab(ui.scanCapturing ? "scan" : ui.tab);
+        setTab(ui.tab);
+        if (ui.scanCapturing) {
+          setScanOpen(true);
+        }
         if (coach.length === 0) {
           const latest = seeded[seeded.length - 1];
           const welcome: CoachMessage[] = latest
@@ -236,74 +241,101 @@ export function DashboardScreen({
   }
 
   if (overlay === "paywall") {
-    return <PaywallScreen onDone={() => setOverlay(null)} onClose={() => setOverlay(null)} />;
+    return (
+      <ScreenCanvas>
+        <PaywallScreen onDone={() => setOverlay(null)} onClose={() => setOverlay(null)} />
+      </ScreenCanvas>
+    );
   }
   if (overlay === "meal-plan") {
     return (
-      <MealPlanScreen
-        answers={answers}
-        plan={plan}
-        onClose={() => setOverlay(null)}
-        onOpenPaywall={() => setOverlay("paywall")}
-        onLogged={(meal) => {
-          logMealLocal(meal);
-          setOverlay(null);
-        }}
-      />
+      <ScreenCanvas>
+        <MealPlanScreen
+          answers={answers}
+          plan={plan}
+          onClose={() => setOverlay(null)}
+          onOpenPaywall={() => setOverlay("paywall")}
+          onLogged={(meal) => {
+            logMealLocal(meal);
+            setOverlay(null);
+          }}
+        />
+      </ScreenCanvas>
     );
   }
   if (exerciseId) {
     const exercise = exerciseById(exerciseId);
     if (exercise) {
-      return <ExerciseScreen exercise={exercise} onClose={() => setExerciseId(null)} />;
+      return (
+        <ScreenCanvas>
+          <ExerciseScreen exercise={exercise} onClose={() => setExerciseId(null)} />
+        </ScreenCanvas>
+      );
     }
   }
-  if (profileOpen) {
+  if (scanOpen) {
     return (
-      <View style={styles.profile}>
-        <Pressable onPress={() => setProfileOpen(false)}>
-          <Text style={styles.profileClose}>Close</Text>
-        </Pressable>
-        <Text style={styles.profileTitle}>Profile</Text>
-        <Text style={styles.profileLine}>{plan.headline}</Text>
-        <Pressable
-          style={styles.profileBtn}
-          onPress={() => {
-            setProfileOpen(false);
-            setOverlay("paywall");
+      <ScreenCanvas>
+        <ScanTab
+          answers={answers}
+          scans={scans}
+          onOpenPaywall={() => setOverlay("paywall")}
+          onScan={(next) => {
+            void appendScan(next).then(setScans);
           }}
-        >
-          <Text style={styles.profileBtnLabel}>Plans</Text>
+        />
+        <Pressable style={styles.closeScan} onPress={() => setScanOpen(false)}>
+          <Text style={styles.profileClose}>Close scan</Text>
         </Pressable>
-        <Pressable
-          style={styles.profileBtn}
-          onPress={() => {
-            void openManageSubscription();
+      </ScreenCanvas>
+    );
+  }
+  if (coachOpen) {
+    return (
+      <ScreenCanvas>
+        <CoachTab
+          answers={answers}
+          plan={plan}
+          scan={scan}
+          messages={messages}
+          onMessages={(next) => {
+            setMessages(next);
+            void writeCoachMessages(next);
           }}
-        >
-          <Text style={styles.profileBtnLabel}>Manage subscription</Text>
+          onReplay={onReplay}
+          onOpenPaywall={() => setOverlay("paywall")}
+        />
+        <Pressable style={styles.closeScan} onPress={() => setCoachOpen(false)}>
+          <Text style={styles.profileClose}>Close coach</Text>
         </Pressable>
-        <Pressable style={styles.profileBtn} onPress={onReplay}>
-          <Text style={styles.profileBtnLabel}>Replay onboarding</Text>
-        </Pressable>
-      </View>
+      </ScreenCanvas>
     );
   }
   if (overlay === "snap") {
     return (
-      <MealSnapSheet
-        diet={answers.diet}
-        onClose={() => setOverlay(null)}
-        onLogged={(meal) => {
-          logMealLocal(meal);
-          setOverlay(null);
-        }}
-      />
+      <ScreenCanvas>
+        <MealSnapSheet
+          diet={answers.diet}
+          onClose={() => setOverlay(null)}
+          onLogged={(meal) => {
+            logMealLocal(meal);
+            setOverlay(null);
+          }}
+        />
+      </ScreenCanvas>
     );
   }
 
+  const addWater = () => {
+    void hapticLight();
+    void persistDaily({ ...daily, waterMl: daily.waterMl + 250 });
+    void logHydrationRemote(0.25).then((ok) => {
+      if (!ok) setOffline(true);
+    });
+  };
+
   return (
-    <View style={styles.root}>
+    <ScreenCanvas>
       {offline ? <Text style={styles.offline}>Offline · using saved data</Text> : null}
       <View style={styles.body}>
         {tab === "today" ? (
@@ -314,35 +346,23 @@ export function DashboardScreen({
             daily={daily}
             scans={scans}
             onToggle={(id) => void toggleItem(id)}
-            onAddWater={() => {
-              void hapticLight();
-              void persistDaily({ ...daily, waterMl: daily.waterMl + 250 });
-              void logHydrationRemote(0.25).then((ok) => {
-                if (!ok) setOffline(true);
-              });
-            }}
+            onAddWater={addWater}
             onLogMeal={() => {
               void hapticLight();
               setOverlay("snap");
             }}
-            onOpenScan={() => setTab("scan")}
+            onOpenScan={() => setScanOpen(true)}
             onOpenPlan={() => setOverlay("meal-plan")}
             onOpenRoutine={() => setTab("protocol")}
-            onOpenProfile={() => setProfileOpen(true)}
-            onStartDrill={(id: DrillId) => {
+            onOpenProfile={() => setTab("profile")}
+            onOpenCoach={() => setCoachOpen(true)}
+            onStartDrill={(id) => {
               setDrill(DRILLS.find((item) => item.id === id) ?? null);
             }}
           />
         ) : null}
-        {tab === "scan" ? (
-          <ScanTab
-            answers={answers}
-            scans={scans}
-            onOpenPaywall={() => setOverlay("paywall")}
-            onScan={(next) => {
-              void appendScan(next).then(setScans);
-            }}
-          />
+        {tab === "progress" ? (
+          <ProgressTab answers={answers} plan={plan} daily={daily} scans={scans} />
         ) : null}
         {tab === "protocol" ? (
           <ProtocolTab
@@ -350,30 +370,35 @@ export function DashboardScreen({
             onOpenExercise={(id) => setExerciseId(id)}
           />
         ) : null}
-        {tab === "meals" ? <MealsTab daily={daily} plan={plan} onScan={() => setOverlay("snap")} onPlan={() => setOverlay("meal-plan")} /> : null}
-        {tab === "coach" ? (
-          <CoachTab
-            answers={answers}
-            plan={plan}
-            scan={scan}
-            messages={messages}
-            onMessages={(next) => {
-              setMessages(next);
-              void writeCoachMessages(next);
-            }}
-            onReplay={onReplay}
-            onOpenPaywall={() => setOverlay("paywall")}
-          />
+        {tab === "profile" ? (
+          <View style={styles.profile}>
+            <Text style={styles.profileTitle}>Profile</Text>
+            <Text style={styles.profileLine}>{plan.headline}</Text>
+            <Pressable style={styles.profileBtn} onPress={() => setOverlay("paywall")}>
+              <Text style={styles.profileBtnLabel}>Plans</Text>
+            </Pressable>
+            <Pressable
+              style={styles.profileBtn}
+              onPress={() => {
+                void openManageSubscription();
+              }}
+            >
+              <Text style={styles.profileBtnLabel}>Manage subscription</Text>
+            </Pressable>
+            <Pressable style={styles.profileBtn} onPress={onReplay}>
+              <Text style={styles.profileBtnLabel}>Replay onboarding</Text>
+            </Pressable>
+          </View>
         ) : null}
       </View>
       {coachStep != null ? (
         <View style={styles.coach}>
           <Text style={styles.coachTitle}>
             {coachStep === 0
-              ? "Start with Scan"
+              ? "Start with Scan from the plus button"
               : coachStep === 1
                 ? "Then open Routine"
-                : "Scan your food in Meals"}
+                : "Tap plus to snap a meal"}
           </Text>
           <Pressable
             style={styles.profileBtn}
@@ -392,6 +417,7 @@ export function DashboardScreen({
       ) : null}
       <TabBar
         tab={tab}
+        onPlus={() => setPlusOpen(true)}
         onChange={(next) => {
           setTab(next);
           void readDashboardUiState().then((ui) =>
@@ -399,6 +425,31 @@ export function DashboardScreen({
           );
         }}
       />
+      <Modal visible={plusOpen} transparent animationType="slide" onRequestClose={() => setPlusOpen(false)}>
+        <Pressable style={styles.sheetScrim} onPress={() => setPlusOpen(false)}>
+          <View style={styles.sheet}>
+            {[
+              { label: "Snap a meal", run: () => setOverlay("snap") },
+              { label: "Scan face", run: () => setScanOpen(true) },
+              { label: "Log water", run: addWater },
+              { label: "Log weight", run: () => setTab("progress") },
+              { label: "Search food", run: () => setOverlay("snap") },
+              { label: "Coach", run: () => setCoachOpen(true) },
+            ].map((action) => (
+              <Pressable
+                key={action.label}
+                style={styles.sheetRow}
+                onPress={() => {
+                  setPlusOpen(false);
+                  action.run();
+                }}
+              >
+                <Text style={styles.sheetLabel}>{action.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
       <DrillTimer
         key={drill?.id ?? "idle"}
         drill={drill}
@@ -408,40 +459,58 @@ export function DashboardScreen({
           void markDrill(finished);
         }}
       />
-    </View>
+    </ScreenCanvas>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: editorial.canvas },
+  root: { flex: 1 },
   body: { flex: 1 },
   offline: {
     textAlign: "center",
     fontSize: 12,
-    color: editorial.muted,
+    color: tokens.color.muted,
     paddingTop: 6,
   },
-  profile: { flex: 1, padding: 20, gap: 12, backgroundColor: editorial.canvas },
-  profileClose: { color: editorial.subtitle },
-  profileTitle: { fontSize: 28, fontWeight: "500", color: editorial.ink },
-  profileLine: { fontSize: 15, color: editorial.subtitle },
+  profile: { flex: 1, padding: 20, gap: 12 },
+  profileClose: { color: tokens.color.secondary, padding: 16 },
+  closeScan: { position: "absolute", top: 8, right: 8 },
+  profileTitle: { fontSize: 28, fontWeight: "700", color: tokens.color.ink },
+  profileLine: { fontSize: 15, color: tokens.color.secondary },
   profileBtn: {
     height: 48,
     borderRadius: 999,
-    backgroundColor: editorial.ink,
+    backgroundColor: tokens.color.ink,
     alignItems: "center",
     justifyContent: "center",
   },
-  profileBtnLabel: { color: "#FFFFFF", fontWeight: "500" },
+  profileBtnLabel: { color: "#FFFFFF", fontWeight: "600" },
   coach: {
     position: "absolute",
     left: 16,
     right: 16,
-    bottom: 84,
-    backgroundColor: editorial.ink,
-    borderRadius: 18,
+    bottom: 96,
+    backgroundColor: tokens.color.ink,
+    borderRadius: 22,
     padding: 16,
     gap: 10,
   },
-  coachTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "500" },
+  coachTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
+  sheetScrim: { flex: 1, justifyContent: "flex-end", backgroundColor: tokens.color.overlay },
+  sheet: {
+    backgroundColor: tokens.color.card,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 20,
+    gap: 8,
+    paddingBottom: 28,
+  },
+  sheetRow: {
+    minHeight: 52,
+    borderRadius: 20,
+    backgroundColor: tokens.color.canvasTop,
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  sheetLabel: { fontSize: 16, fontWeight: "600", color: tokens.color.ink },
 });

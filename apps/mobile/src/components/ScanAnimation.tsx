@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: editorial.surface,
   },
-  mealFallbackLabel: { color: editorial.muted, fontWeight: "500" },
+  mealFallbackLabel: { color: editorial.muted, fontWeight: "600" },
   scanLineWrap: {
     position: "absolute",
     left: 0,
@@ -460,13 +460,13 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 11,
     letterSpacing: 1.3,
-    fontWeight: "500",
+    fontWeight: "600",
     color: editorial.muted,
     textTransform: "uppercase",
   },
   status: {
     fontSize: 18,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -0.3,
     color: editorial.ink,
     textAlign: "center",
@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
     backgroundColor: editorial.peach,
     color: "#FFFFFF",
     fontSize: 10,
-    fontWeight: "500",
+    fontWeight: "600",
     borderRadius: 999,
   },
   pulseDot: {

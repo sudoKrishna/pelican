@@ -1681,7 +1681,7 @@ function AuthScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: onboarding.canvas },
+  root: { flex: 1, backgroundColor: "transparent" },
   caption: {
     marginTop: 8,
     fontSize: 14,
@@ -1690,7 +1690,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontWeight: "400",
   },
-  landing: { flex: 1, backgroundColor: onboarding.canvas },
+  landing: { flex: 1, backgroundColor: "transparent" },
   landingTop: { flex: 1, paddingTop: 8 },
   langChip: {
     alignSelf: "flex-end",
@@ -1703,14 +1703,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  langCode: { fontSize: 13, fontWeight: "500", color: onboarding.ink },
+  langCode: { fontSize: 13, fontWeight: "600", color: onboarding.ink },
   mockWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
   landingPanel: {
     paddingHorizontal: 24,
     paddingBottom: 28,
     paddingTop: 8,
     gap: 12,
-    backgroundColor: onboarding.canvas,
+    backgroundColor: "transparent",
   },
   landingTitle: {
     fontSize: 32,
@@ -1743,7 +1743,7 @@ const styles = StyleSheet.create({
   signInLink: {
     color: onboarding.ink,
     textDecorationLine: "underline",
-    fontWeight: "500",
+    fontWeight: "600",
   },
   wheels: { flexDirection: "row", gap: 8, marginTop: 12 },
   wheelsCentered: {
@@ -1767,14 +1767,14 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textAlign: "center",
     fontSize: 36,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -0.8,
     color: onboarding.ink,
   },
   statusLabel: {
     textAlign: "center",
     color: onboarding.ink,
-    fontWeight: "500",
+    fontWeight: "600",
     fontSize: 16,
   },
   statusDelta: {
@@ -1785,7 +1785,7 @@ const styles = StyleSheet.create({
   },
   interstitial: { flex: 1, paddingHorizontal: 24 },
   interstitialBody: { flex: 1, justifyContent: "center" },
-  peach: { color: onboarding.peach, fontWeight: "500" },
+  peach: { color: onboarding.peach, fontWeight: "600" },
   footer: { paddingBottom: 16 },
   speedBlock: {
     width: "100%",
@@ -1799,7 +1799,7 @@ const styles = StyleSheet.create({
   },
   anchor: { alignItems: "center", flex: 1, gap: 6 },
   anchorLabel: { fontSize: 12, fontWeight: "400", color: onboarding.muted },
-  anchorOn: { color: onboarding.ink, fontWeight: "500" },
+  anchorOn: { color: onboarding.ink, fontWeight: "600" },
   paceReadout: {
     minHeight: 72,
     flexDirection: "row",
@@ -1835,7 +1835,7 @@ const styles = StyleSheet.create({
   calorieCard: {
     marginTop: 14,
     width: "100%",
-    borderRadius: 16,
+    borderRadius: 20,
     backgroundColor: onboarding.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: onboarding.border,
@@ -1869,7 +1869,7 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 10,
   },
-  visualTitle: { fontSize: 18, fontWeight: "500", color: onboarding.ink },
+  visualTitle: { fontSize: 18, fontWeight: "600", color: onboarding.ink },
   visualMeta: { color: onboarding.subtitle, fontWeight: "400" },
   visualRow: { flexDirection: "row", justifyContent: "space-between" },
   visualItem: { color: onboarding.ink, fontWeight: "400" },
@@ -1880,7 +1880,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   budgetLabel: { color: onboarding.subtitle, fontWeight: "400" },
-  budgetValue: { marginTop: 4, fontSize: 22, fontWeight: "500", color: onboarding.ink },
+  budgetValue: { marginTop: 4, fontSize: 22, fontWeight: "600", color: onboarding.ink },
   dual: { flexDirection: "row", gap: 12, paddingBottom: 16 },
   dualNo: {
     flex: 1,
@@ -1900,8 +1900,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dualNoLabel: { fontSize: 17, fontWeight: "500", color: onboarding.ink },
-  dualYesLabel: { fontSize: 17, fontWeight: "500", color: "#FFFFFF" },
+  dualNoLabel: { fontSize: 17, fontWeight: "600", color: onboarding.ink },
+  dualYesLabel: { fontSize: 17, fontWeight: "600", color: "#FFFFFF" },
   rollRow: {
     marginTop: 36,
     flexDirection: "row",
@@ -1911,20 +1911,20 @@ const styles = StyleSheet.create({
   },
   rollCard: {
     width: 132,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: onboarding.border,
     padding: 16,
     backgroundColor: "#FFFFFF",
   },
   rollCardOn: { backgroundColor: onboarding.ink, borderColor: onboarding.ink },
-  rollEyebrow: { color: onboarding.subtitle, fontWeight: "500", fontSize: 12 },
-  rollValue: { marginTop: 8, fontSize: 28, fontWeight: "500", color: onboarding.ink },
+  rollEyebrow: { color: onboarding.subtitle, fontWeight: "600", fontSize: 12 },
+  rollValue: { marginTop: 8, fontSize: 28, fontWeight: "600", color: onboarding.ink },
   rollMeta: { marginTop: 4, color: onboarding.subtitle, fontWeight: "400" },
   commitRoot: { flex: 1, paddingHorizontal: 24 },
   commitCard: {
     marginTop: 16,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: onboarding.border,
     backgroundColor: "#FFFFFF",
@@ -1937,7 +1937,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   commitMeta: { color: onboarding.subtitle, fontWeight: "400", fontSize: 14 },
-  commitValue: { color: onboarding.ink, fontWeight: "500", fontSize: 14 },
+  commitValue: { color: onboarding.ink, fontWeight: "600", fontSize: 14 },
   commitCopy: {
     marginTop: 6,
     fontSize: 15,
@@ -1948,7 +1948,7 @@ const styles = StyleSheet.create({
   percent: {
     marginTop: 24,
     fontSize: 56,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -1.6,
     color: onboarding.ink,
   },
@@ -1962,7 +1962,7 @@ const styles = StyleSheet.create({
   loadFill: { height: 8, borderRadius: 999 },
   summaryCard: {
     marginTop: 28,
-    borderRadius: 18,
+    borderRadius: 22,
     backgroundColor: onboarding.surface,
     padding: 16,
     gap: 12,
@@ -1973,18 +1973,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   summaryLabel: { fontSize: 14, fontWeight: "400", color: onboarding.subtitle },
-  summaryValue: { marginTop: 2, fontSize: 16, fontWeight: "500", color: onboarding.ink },
+  summaryValue: { marginTop: 2, fontSize: 16, fontWeight: "600", color: onboarding.ink },
   checkSlot: { width: 16, height: 16 },
   planCard: {
     marginTop: 16,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: onboarding.border,
     padding: 16,
     gap: 10,
   },
-  planCardTitle: { fontSize: 16, fontWeight: "500", color: onboarding.ink },
-  planCalories: { fontSize: 34, fontWeight: "500", color: onboarding.ink },
+  planCardTitle: { fontSize: 16, fontWeight: "600", color: onboarding.ink },
+  planCalories: { fontSize: 34, fontWeight: "600", color: onboarding.ink },
   macroRow: { flexDirection: "row", gap: 8 },
   macroChip: {
     flex: 1,
@@ -1993,11 +1993,11 @@ const styles = StyleSheet.create({
     padding: 10,
     alignItems: "center",
   },
-  macroChipValue: { fontWeight: "500", color: onboarding.ink },
+  macroChipValue: { fontWeight: "600", color: onboarding.ink },
   macroChipLabel: { marginTop: 2, color: onboarding.subtitle, fontSize: 12 },
   infoRow: { flexDirection: "row", justifyContent: "space-between" },
   infoLabel: { color: onboarding.subtitle, fontWeight: "400" },
-  infoValue: { color: onboarding.ink, fontWeight: "500" },
+  infoValue: { color: onboarding.ink, fontWeight: "600" },
   benefitRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   benefit: { flex: 1, color: onboarding.ink, fontSize: 15, lineHeight: 22, fontWeight: "400" },
   auth: {

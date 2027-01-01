@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: onboarding.border,
     overflow: "hidden",
-    backgroundColor: onboarding.canvas,
+    backgroundColor: "transparent",
   },
 });

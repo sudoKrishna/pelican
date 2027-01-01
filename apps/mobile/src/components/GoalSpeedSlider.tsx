@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     height: 92,
     justifyContent: "flex-end",
     overflow: "hidden",
-    backgroundColor: onboarding.canvas,
+    backgroundColor: "transparent",
   },
   halo: {
     position: "absolute",

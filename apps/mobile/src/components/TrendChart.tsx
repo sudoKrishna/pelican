@@ -66,13 +66,13 @@ export function TrendChart({ scans }: { scans: FaceScanResult[] }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: editorial.surface,
-    borderRadius: 18,
+    borderRadius: 22,
     padding: 16,
   },
   kicker: {
     fontSize: 12,
     letterSpacing: 1.2,
-    fontWeight: "500",
+    fontWeight: "600",
     color: editorial.muted,
     textTransform: "uppercase",
     marginBottom: 8,

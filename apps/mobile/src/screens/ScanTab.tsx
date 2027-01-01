@@ -54,7 +54,7 @@ export function ScanTab({
   async function persistCapturing(next: boolean) {
     try {
       const ui = await readDashboardUiState();
-      await writeDashboardUiState({ ...ui, tab: "scan", scanCapturing: next });
+      await writeDashboardUiState({ ...ui, scanCapturing: next });
     } catch {
       // Scan capture UI should still open or close if persistence fails.
     }
@@ -208,21 +208,21 @@ const styles = StyleSheet.create({
     letterSpacing: 1.3,
     color: editorial.muted,
     textTransform: "uppercase",
-    fontWeight: "500",
+    fontWeight: "600",
   },
   title: {
     fontSize: 32,
-    fontWeight: "500",
+    fontWeight: "600",
     letterSpacing: -0.8,
     color: editorial.ink,
   },
   card: {
     backgroundColor: editorial.surface,
-    borderRadius: 18,
+    borderRadius: 22,
     padding: 16,
     gap: 8,
   },
-  cardTitle: { fontSize: 17, fontWeight: "500", color: editorial.ink },
+  cardTitle: { fontSize: 17, fontWeight: "600", color: editorial.ink },
   cardCopy: { fontSize: 14, lineHeight: 20, color: editorial.subtitle },
   cta: {
     marginTop: 6,
@@ -232,24 +232,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  ctaLabel: { color: "#FFFFFF", fontWeight: "500" },
+  ctaLabel: { color: "#FFFFFF", fontWeight: "600" },
   scoreHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  section: { fontSize: 16, fontWeight: "500", color: editorial.ink },
-  overall: { color: editorial.peach, fontWeight: "500" },
+  section: { fontSize: 16, fontWeight: "600", color: editorial.ink },
+  overall: { color: editorial.peach, fontWeight: "600" },
   shape: { fontSize: 13, color: editorial.subtitle, marginTop: -6 },
   compare: { gap: 10 },
   compareRow: { flexDirection: "row", gap: 10 },
   pane: { flex: 1, gap: 6 },
-  photo: { width: "100%", height: 160, borderRadius: 16, backgroundColor: editorial.surface },
+  photo: { width: "100%", height: 160, borderRadius: 20, backgroundColor: editorial.surface },
   photoFallback: {
     height: 160,
-    borderRadius: 16,
+    borderRadius: 20,
     backgroundColor: editorial.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  fallbackScore: { fontSize: 28, fontWeight: "500", color: editorial.ink },
-  paneLabel: { fontSize: 14, fontWeight: "500", color: editorial.ink },
+  fallbackScore: { fontSize: 28, fontWeight: "600", color: editorial.ink },
+  paneLabel: { fontSize: 14, fontWeight: "600", color: editorial.ink },
   paneMeta: { fontSize: 12, color: editorial.muted },
   share: {
     height: 48,
@@ -259,5 +259,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  shareLabel: { fontWeight: "500", color: editorial.ink },
+  shareLabel: { fontWeight: "600", color: editorial.ink },
 });

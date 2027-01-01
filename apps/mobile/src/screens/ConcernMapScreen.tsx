@@ -338,7 +338,7 @@ export function ConcernMapScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: editorial.canvas },
+  root: { flex: 1, backgroundColor: "transparent" },
   head: {
     paddingHorizontal: 20,
     paddingTop: 16,
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   close: { fontSize: 14, color: editorial.subtitle },
-  title: { fontSize: 18, fontWeight: "500", color: editorial.ink },
+  title: { fontSize: 18, fontWeight: "600", color: editorial.ink },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
   copy: { fontSize: 14, lineHeight: 20, color: editorial.subtitle },
   toggles: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   chipLabelOn: { color: "#FFFFFF" },
   photoWrap: {
     height: 320,
-    borderRadius: 18,
+    borderRadius: 22,
     overflow: "hidden",
     backgroundColor: editorial.surface,
   },
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     backgroundColor: editorial.peachFill,
     borderRadius: 8,
   },
-  section: { fontSize: 13, fontWeight: "500", color: editorial.ink, marginTop: 4 },
+  section: { fontSize: 13, fontWeight: "600", color: editorial.ink, marginTop: 4 },
   weeks: { flexDirection: "row", gap: 8 },
   week: {
     flex: 1,
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   weekLabel: { fontSize: 12, color: editorial.subtitle },
   weekLabelOn: { color: editorial.ink },
   sheet: {
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: editorial.hairline,
     padding: 16,
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     color: editorial.muted,
   },
-  concernTitle: { fontSize: 24, fontWeight: "500", color: editorial.ink },
+  concernTitle: { fontSize: 24, fontWeight: "600", color: editorial.ink },
   meta: { fontSize: 13, color: editorial.subtitle },
   line: { fontSize: 14, lineHeight: 20, color: editorial.ink },
   cta: {
@@ -413,21 +413,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  ctaLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "500" },
+  ctaLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
   disclaimer: { fontSize: 12, lineHeight: 18, color: editorial.muted },
   row: {
     minHeight: 64,
-    borderRadius: 16,
+    borderRadius: 20,
     backgroundColor: editorial.surface,
     padding: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  rowTitle: { fontSize: 15, fontWeight: "500", color: editorial.ink },
+  rowTitle: { fontSize: 15, fontWeight: "600", color: editorial.ink },
   pill: {
     fontSize: 11,
-    fontWeight: "500",
+    fontWeight: "600",
     color: editorial.ink,
     backgroundColor: editorial.peachFill,
     overflow: "hidden",

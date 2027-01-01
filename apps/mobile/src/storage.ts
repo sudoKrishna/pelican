@@ -129,7 +129,7 @@ export type ScanDraft = {
   pending: boolean;
 };
 
-export type DashboardTab = "today" | "scan" | "protocol" | "meals" | "coach";
+export type DashboardTab = "today" | "progress" | "protocol" | "profile";
 
 export type DashboardUiState = {
   tab: DashboardTab;
@@ -263,10 +263,9 @@ export async function clearScanDraft() {
 function isDashboardTab(value: unknown): value is DashboardTab {
   return (
     value === "today" ||
-    value === "scan" ||
+    value === "progress" ||
     value === "protocol" ||
-    value === "meals" ||
-    value === "coach"
+    value === "profile"
   );
 }
 

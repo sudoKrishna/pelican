@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     backgroundColor: editorial.surface,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 12,
   },
   icon: {
@@ -36,5 +36,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  label: { flex: 1, fontSize: 14, color: editorial.ink, fontWeight: "500" },
+  label: { flex: 1, fontSize: 14, color: editorial.ink, fontWeight: "600" },
 });
