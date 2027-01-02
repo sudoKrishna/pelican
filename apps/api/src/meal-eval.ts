@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import {
+  lookupWorldFood,
   matchIndianFood,
   mealDescriptionKey,
   rankIndianFoodCandidates,
@@ -19,7 +20,10 @@ export type EvalScore = {
 };
 
 function idsFromLabels(labels: string[]): string[] {
-  return labels.map((label) => matchIndianFood(label.replaceAll("-", " "))?.id ?? label);
+  return labels.map((label) => {
+    const text = label.replaceAll("-", " ");
+    return matchIndianFood(text)?.id ?? lookupWorldFood(text)?.id ?? label;
+  });
 }
 
 export function scorePredictions(

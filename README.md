@@ -117,7 +117,7 @@ After a face scan, Scan and the scan result open a Concern Map. DeepSeek reports
 
 DeepSeek is the primary provider (`https://api.deepseek.com`, Chat Completions, `deepseek-flash`). Face scans, Looks Coach, snap-a-meal, and meal plans fall back to OpenAI/xAI when those keys exist, then to deterministic logic. The API never logs keys or photos.
 
-Snap a meal uses two vision stages. Stage 1 describes each item. Stage 2 chooses a `dish_id` from the 30 nearest Indian dishes, or `unknown`. `MEAL_VISION_PROVIDER` selects the provider. `MEAL_VISION_ENSEMBLE=true` runs a second provider when that key is set.
+Snap a meal uses two vision stages. Stage 1 describes each item. Stage 2 chooses a `dish_id` from the 30 nearest Indian dishes, or `unknown`. If the match is weak or the dish is not Indian, the scanner names it freely and looks up nutrition in the worldwide USDA table, then Open Food Facts. `MEAL_VISION_PROVIDER` defaults to `gemini` (`gemini-2.5-flash-lite`, escalating to `gemini-2.5-flash` when confidence is low). If Gemini is missing a key or errors, the API falls back to the next configured provider and logs which one ran. `MEAL_VISION_ENSEMBLE=true` runs a second provider when that key is set.
 
 ### Meal photo eval
 

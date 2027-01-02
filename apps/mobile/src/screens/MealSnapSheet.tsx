@@ -77,7 +77,7 @@ export function MealSnapSheet({
     setCorrecting(null);
     let next: MealAnalysis | null = null;
     let failure =
-      "We couldn't identify this plate. Retry the photo or enter the foods below. No foods have been guessed.";
+      "Couldn't identify this plate. Pick or search a food below. No foods have been guessed.";
     if (uri === "sample-plate") {
       next = estimateMealLocal({ photoUri: uri });
       setLocalEstimate(true);
@@ -86,7 +86,7 @@ export function MealSnapSheet({
         const compressed = await photoPayload(uri);
         if (!compressed?.base64) {
           failure =
-            "This photo could not be opened. Choose another photo or enter the foods below.";
+            "Couldn't identify this photo. HEIC and other gallery photos need to convert to JPEG. Pick or search a food below.";
         } else {
           setPhotoUri(compressed.uri);
           const secondPhoto = second ? await photoPayload(second) : null;
@@ -198,12 +198,23 @@ export function MealSnapSheet({
     const protein = Math.round(analysis.totals.proteinGrams * portion);
     const sodiumMg = Math.round(analysis.totals.sodiumMg * portion);
     await logMealRemote({
-      name: analysis.items.map((item) => item.name).join(", "),
+      name: analysis.items
+        .map((item) => `${item.name} (${Math.round((item.grams ?? 0) * portion)} g)`)
+        .join(", "),
       calories,
       proteinGrams: analysis.totals.proteinGrams * portion,
       carbGrams: analysis.totals.carbGrams * portion,
       fatGrams: analysis.totals.fatGrams * portion,
       sodiumMg,
+      portionMultiplier: portion,
+      items: analysis.items.map((item) => ({
+        ...item,
+        grams: Math.round((item.grams ?? 0) * portion),
+        calories: item.calories * portion,
+        proteinGrams: item.proteinGrams * portion,
+        carbGrams: item.carbGrams * portion,
+        fatGrams: item.fatGrams * portion,
+      })),
     });
     onLogged({
       label: analysis.items.map((item) => item.name).join(", "),
@@ -684,18 +695,36 @@ function MealResultCard({
         </View>
       ))}
       <View style={styles.portion}>
+        {([
+          ["Small", 0.75],
+          ["Regular", 1],
+          ["Large", 1.25],
+        ] as const).map(([label, value]) => (
+          <Pressable key={label} onPress={() => onPortion(value)}>
+            <Text style={styles.portionValue}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.portion}>
         <Pressable
-          onPress={() => onPortion((value) => Math.max(0.5, value - 0.25))}
+          onPress={() => onPortion((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))}
         >
           <Text style={styles.portionBtn}>−</Text>
         </Pressable>
-        <Text style={styles.portionValue}>{portion.toFixed(2)}x portion</Text>
+        <Text style={styles.portionValue}>
+          {Math.round(
+            analysis.items.reduce((sum, item) => sum + (item.grams ?? 0), 0) * portion,
+          )} g
+        </Text>
         <Pressable
-          onPress={() => onPortion((value) => Math.min(2, value + 0.25))}
+          onPress={() => onPortion((value) => Math.min(2.5, Math.round((value + 0.1) * 10) / 10))}
         >
           <Text style={styles.portionBtn}>+</Text>
         </Pressable>
       </View>
+      {analysis.items.some((item) => item.estimate) ? (
+        <Text style={styles.itemMeta}>Estimate</Text>
+      ) : null}
       <Text style={styles.itemMeta}>
         Protein {Math.round(analysis.totals.proteinGrams)}g · sodium{" "}
         {analysis.totals.sodiumMg} mg

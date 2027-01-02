@@ -38,12 +38,19 @@ function bytesToBase64(bytes: Uint8Array): string {
   return output;
 }
 
+function looksLikeHeic(uri: string): boolean {
+  return /\.(heic|heif)(\?|$)/i.test(uri);
+}
+
 export async function photoPayload(
   uri: string,
 ): Promise<{ uri: string; base64: string } | null> {
   const compressed = await compressPhoto(uri);
   if (compressed?.base64) {
     return compressed;
+  }
+  if (looksLikeHeic(uri)) {
+    return null;
   }
   try {
     const retry = await ImageManipulator.manipulateAsync(

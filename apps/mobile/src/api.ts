@@ -298,6 +298,8 @@ export async function logMealRemote(input: {
   carbGrams: number;
   fatGrams: number;
   sodiumMg: number;
+  portionMultiplier?: number;
+  items?: import("@pelican/shared").MealItem[];
 }): Promise<boolean> {
   const result = await authed(
     "/api/v1/meals",
