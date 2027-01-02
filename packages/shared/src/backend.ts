@@ -399,6 +399,8 @@ export const mealItemSchema = z.object({
   confidence: z.number().min(0).max(1).optional(),
   checkThis: z.boolean().optional(),
   description: z.string().optional(),
+  estimate: z.boolean().optional(),
+  nutritionSource: z.enum(["indian", "usda", "open-food-facts", "none"]).optional(),
   candidates: z
     .array(
       z.object({

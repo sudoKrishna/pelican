@@ -9,8 +9,10 @@ import {
   mealItemFromFood,
   preferredCorrection,
   rankIndianFoodCandidates,
+  lookupWorldFood,
   sanityFoodId,
   type AnalyzeMealInput,
+  type WorldFood,
   type Diet,
   type MealAnalysis,
   type MealCorrectionCount,
@@ -20,8 +22,9 @@ import {
 } from "@pelican/shared";
 import { z } from "zod";
 import { deepseekApiKey, deepseekJson, type ChatMessage } from "./deepseek.js";
+import { geminiApiKey, geminiJson } from "./gemini.js";
 
-export type MealVisionProvider = "deepseek" | "openai" | "xai";
+export type MealVisionProvider = "gemini" | "deepseek" | "openai" | "xai";
 
 const stage1ItemSchema = z.object({
   color: z.string().optional(),
@@ -56,38 +59,60 @@ const stage2Schema = z.object({
         dish_id: z.string().optional(),
         dishId: z.string().optional(),
         confidence: z.coerce.number().optional(),
+        not_indian: z.boolean().optional(),
+        notIndian: z.boolean().optional(),
+        open_name: z.string().optional(),
+        openName: z.string().optional(),
+        runner_up_confidence: z.coerce.number().optional(),
       }),
     )
     .default([]),
 });
 
+const PROVIDER_ORDER: MealVisionProvider[] = ["gemini", "deepseek", "openai", "xai"];
+
 export function mealVisionProvider(): MealVisionProvider {
   const value = process.env.MEAL_VISION_PROVIDER?.trim().toLowerCase();
-  if (value === "openai" || value === "xai") return value;
-  return "deepseek";
+  if (value === "openai" || value === "xai" || value === "deepseek" || value === "gemini") {
+    return value;
+  }
+  return "gemini";
 }
 
 function providerKey(provider: MealVisionProvider): string | null {
+  if (provider === "gemini") return geminiApiKey();
   if (provider === "deepseek") return deepseekApiKey();
   const key = provider === "openai" ? process.env.OPENAI_API_KEY : process.env.XAI_API_KEY;
   return key?.trim() || null;
 }
 
 export function mealProviderReady(provider = mealVisionProvider()): boolean {
-  return Boolean(providerKey(provider));
+  if (providerKey(provider)) return true;
+  if (provider !== "gemini" && process.env.MEAL_VISION_PROVIDER) return false;
+  return PROVIDER_ORDER.some((candidate) => Boolean(providerKey(candidate)));
 }
 
 export function ensembleProvider(primary: MealVisionProvider): MealVisionProvider | null {
   if (process.env.MEAL_VISION_ENSEMBLE !== "true") return null;
-  const candidates: MealVisionProvider[] = ["deepseek", "openai", "xai"];
-  return candidates.find((provider) => provider !== primary && mealProviderReady(provider)) ?? null;
+  return PROVIDER_ORDER.find((provider) => provider !== primary && Boolean(providerKey(provider))) ?? null;
+}
+
+function fallbackProviders(primary: MealVisionProvider): MealVisionProvider[] {
+  if (primary !== "gemini" && process.env.MEAL_VISION_PROVIDER) {
+    return [primary];
+  }
+  return [primary, ...PROVIDER_ORDER.filter((provider) => provider !== primary)];
 }
 
 export async function mealVisionJson(input: {
   provider: MealVisionProvider;
   messages: ChatMessage[];
   maxTokens?: number;
+  pro?: boolean;
 }): Promise<unknown> {
+  if (input.provider === "gemini") {
+    return geminiJson({ messages: input.messages, pro: input.pro });
+  }
   if (input.provider === "deepseek") {
     return deepseekJson({
       timeoutMs: 25_000,
@@ -192,6 +217,8 @@ function itemFromChoice(input: {
       fatGrams: 0,
       confidence: input.confidence,
       checkThis: true,
+      estimate: false,
+      nutritionSource: "none",
       description: mealDescriptionKey(input.description),
       candidates: input.candidates,
     };
@@ -211,9 +238,73 @@ function itemFromChoice(input: {
     sodiumMg: Math.round(food.sodiumMg * scale),
     confidence: input.confidence,
     checkThis: input.confidence < 0.62,
+    estimate: true,
+    nutritionSource: "indian",
     description: mealDescriptionKey(input.description),
     candidates: input.candidates,
   };
+}
+
+function itemFromWorldFood(input: {
+  food: WorldFood;
+  description: MealItemDescription;
+  confidence: number;
+  source: "usda" | "open-food-facts";
+}): MealItem {
+  const grams = input.description.grams && input.description.grams > 0
+    ? Math.round(input.description.grams)
+    : input.food.grams;
+  const scale = input.food.grams > 0 ? grams / input.food.grams : 1;
+  return {
+    name: input.food.name,
+    portion: `${input.description.portion ?? input.food.serving} · ${grams} g`,
+    grams,
+    calories: Math.round(input.food.calories * scale),
+    proteinGrams: Math.round(input.food.proteinGrams * scale * 10) / 10,
+    carbGrams: Math.round(input.food.carbGrams * scale * 10) / 10,
+    fatGrams: Math.round(input.food.fatGrams * scale * 10) / 10,
+    sodiumMg: Math.round(input.food.sodiumMg * scale),
+    foodId: input.food.id,
+    confidence: input.confidence,
+    checkThis: input.confidence < 0.62,
+    estimate: true,
+    nutritionSource: input.source,
+    description: mealDescriptionKey(input.description),
+  };
+}
+
+async function openFoodFactsLookup(name: string): Promise<WorldFood | null> {
+  try {
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(name)}&search_simple=1&action=process&json=1&page_size=1`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as {
+      products?: Array<{
+        product_name?: string;
+        nutriments?: Record<string, number | undefined>;
+      }>;
+    };
+    const product = payload.products?.[0];
+    const nutrients = product?.nutriments;
+    const kcal = nutrients?.["energy-kcal_100g"];
+    if (!product?.product_name || kcal == null) return null;
+    return {
+      id: `off-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      name: product.product_name,
+      aliases: [name],
+      serving: "100 g",
+      grams: 100,
+      calories: Math.round(kcal),
+      proteinGrams: Number(nutrients?.proteins_100g ?? 0),
+      carbGrams: Number(nutrients?.carbohydrates_100g ?? 0),
+      fatGrams: Number(nutrients?.fat_100g ?? 0),
+      sodiumMg: Math.round(Number(nutrients?.sodium_100g ?? 0) * 1000),
+      fdcId: 0,
+      source: "open-food-facts",
+    };
+  } catch {
+    return null;
+  }
 }
 
 function analysisFromItems(
@@ -261,15 +352,17 @@ async function recognizeWithProvider(input: {
   images: string[];
   payload: AnalyzeMealInput;
   corrections: MealCorrectionCount[];
+  pro?: boolean;
 }): Promise<MealAnalysis | null> {
   const stage1Raw = await mealVisionJson({
     provider: input.provider,
+    pro: input.pro,
     messages: [
       {
         role: "system",
         content: [
           "You are Pelican's plate segmenter. Do not name a final dish unless you are describing visible attributes.",
-          "Split the plate into distinct items. For each item describe color, texture, shape, container (katori, plate, glass), cooking method, and sweet vs savory, then estimate portion.",
+          "Split the plate into distinct items. For each item describe color, texture, shape, container (katori, plate, glass), cooking method, and sweet vs savory, then estimate portion and grams. Examples: 1 katori, 2 rotis, a half plate.",
           "Use reference sizes: standard thali about 26 cm, katori about 150 ml, roti about 15 cm.",
           "A yellow liquid with potato cubes is a potato sabzi, not dal. A puffed golden fried round bread is poori or bhatura. A glossy orange or brown grainy sweet in ghee is halwa.",
           "Reply with JSON only:",
@@ -295,12 +388,13 @@ async function recognizeWithProvider(input: {
 
   const stage2Raw = await mealVisionJson({
     provider: input.provider,
+    pro: input.pro,
     maxTokens: 1200,
     messages: [
       {
         role: "system",
         content:
-          'Choose one dish_id from each candidate list, or "unknown". Reply with JSON only: {"choices":[{"index":0,"dish_id":"aloo-sabzi","confidence":0.86}]}',
+          'Choose one dish_id from each candidate list, or "unknown". If the food is not Indian, set not_indian true and open_name to the dish name. Reply with JSON only: {"choices":[{"index":0,"dish_id":"aloo-sabzi","confidence":0.86,"runner_up_confidence":0.4,"not_indian":false,"open_name":""}]}',
       },
       {
         role: "user",
@@ -321,32 +415,58 @@ async function recognizeWithProvider(input: {
   const stage2 = stage2Schema.safeParse(stage2Raw);
   const choices = stage2.success ? stage2.data.choices : [];
 
-  const items = prepared
-    .map((item) => {
-      const choice = choices.find((row) => (row.index ?? -1) === item.index) ?? choices[item.index];
-      const rawId = choice?.dish_id ?? choice?.dishId ?? null;
-      const allowed = new Set(item.ranked.map((food) => food.id));
-      const closedId = rawId && rawId !== "unknown" && allowed.has(rawId) ? rawId : null;
-      const preferred = preferredCorrection(input.corrections, mealDescriptionKey(item.description));
-      const sanityId = sanityFoodId(item.description, preferred ?? closedId);
-      const confidence = Math.max(0, Math.min(1, choice?.confidence ?? (sanityId ? 0.7 : 0.4)));
-      const candidates = item.ranked.slice(0, 3).map((food, rank) => ({
-        name: food.name,
-        foodId: food.id,
-        confidence: rank === 0 ? confidence : Math.max(0.05, confidence - 0.2 * (rank + 1)),
-      }));
-      if (sanityId && !candidates.some((candidate) => candidate.foodId === sanityId)) {
-        const food = foodById(sanityId);
-        if (food) candidates.unshift({ name: food.name, foodId: food.id, confidence });
+  const resolved: MealItem[] = [];
+  let needsEscalation = false;
+  for (const item of prepared) {
+    const choice = choices.find((row) => (row.index ?? -1) === item.index) ?? choices[item.index];
+    const rawId = choice?.dish_id ?? choice?.dishId ?? null;
+    const allowed = new Set(item.ranked.map((food) => food.id));
+    const closedId = rawId && rawId !== "unknown" && allowed.has(rawId) ? rawId : null;
+    const preferred = preferredCorrection(input.corrections, mealDescriptionKey(item.description));
+    const confidence = Math.max(0, Math.min(1, choice?.confidence ?? (closedId ? 0.7 : 0.4)));
+    const runnerUp = choice?.runner_up_confidence ?? 0;
+    const notIndian = Boolean(choice?.not_indian ?? choice?.notIndian);
+    const weak = confidence < 0.62 || confidence - runnerUp < 0.12 || rawId === "unknown" || notIndian;
+    if (weak) needsEscalation = true;
+    if (notIndian || rawId === "unknown" || (!closedId && confidence < 0.62)) {
+      const openName = (choice?.open_name ?? choice?.openName ?? item.description.nameHint ?? "").trim();
+      const world = lookupWorldFood(openName);
+      if (world) {
+        resolved.push(itemFromWorldFood({ food: world, description: item.description, confidence, source: "usda" }));
+        continue;
       }
-      return itemFromChoice({
-        description: item.description,
-        foodId: sanityId,
-        confidence: preferred && preferred === sanityId ? Math.max(confidence, 0.8) : confidence,
-        candidates: candidates.slice(0, 3),
-      });
-    })
-    .filter((item): item is MealItem => item !== null);
+      if (openName && (notIndian || rawId === "unknown")) {
+        const off = await openFoodFactsLookup(openName);
+        if (off) {
+          resolved.push(itemFromWorldFood({ food: off, description: { ...item.description, nameHint: off.name }, confidence, source: "open-food-facts" }));
+          continue;
+        }
+      }
+    }
+    const sanityId = sanityFoodId(item.description, preferred ?? closedId);
+    const candidates = item.ranked.slice(0, 3).map((food, rank) => ({
+      name: food.name,
+      foodId: food.id,
+      confidence: rank === 0 ? confidence : Math.max(0.05, confidence - 0.2 * (rank + 1)),
+    }));
+    if (sanityId && !candidates.some((candidate) => candidate.foodId === sanityId)) {
+      const food = foodById(sanityId);
+      if (food) candidates.unshift({ name: food.name, foodId: food.id, confidence });
+    }
+    const built = itemFromChoice({
+      description: item.description,
+      foodId: sanityId,
+      confidence: preferred && preferred === sanityId ? Math.max(confidence, 0.8) : confidence,
+      candidates: candidates.slice(0, 3),
+    });
+    if (built) resolved.push(built);
+  }
+  const items = resolved;
+  if (needsEscalation && input.provider === "gemini" && !input.pro) {
+    console.info("[meal] gemini escalate model=gemini-2.5-flash reason=low-confidence-or-close-candidates");
+    const escalated = await recognizeWithProvider({ ...input, pro: true });
+    if (escalated) return escalated;
+  }
 
   const suggestions = (stage1.data.suggestions ?? [])
     .map((suggestion) =>
@@ -401,26 +521,41 @@ export async function recognizeMealPhoto(input: {
   corrections: MealCorrectionCount[];
 }): Promise<MealAnalysis | null> {
   const primary = mealVisionProvider();
-  console.info(`[meal] vision provider=${primary} image=${input.images.length > 0} stage=1`);
-  const second = ensembleProvider(primary);
-  const [firstResult, secondResult] = await Promise.all([
-    recognizeWithProvider({
-      provider: primary,
+  const chain = fallbackProviders(primary).filter((provider) => Boolean(providerKey(provider)));
+  if (chain.length === 0) {
+    console.info(`[meal] vision ran=false provider=${primary} reason=no-key`);
+    return null;
+  }
+  let firstResult: MealAnalysis | null = null;
+  let used: MealVisionProvider | null = null;
+  for (const provider of chain) {
+    if (provider !== primary) {
+      console.info(`[meal] vision fallback from=${primary} to=${provider} reason=missing-key-or-error`);
+    }
+    console.info(`[meal] vision provider=${provider} image=${input.images.length > 0} stage=1`);
+    firstResult = await recognizeWithProvider({
+      provider,
       images: input.images,
       payload: input.payload,
       corrections: input.corrections,
-    }),
-    second
-      ? recognizeWithProvider({
-          provider: second,
-          images: input.images,
-          payload: input.payload,
-          corrections: input.corrections,
-        })
-      : Promise.resolve(null),
-  ]);
+    });
+    if (firstResult) {
+      used = provider;
+      break;
+    }
+    console.info(`[meal] vision provider=${provider} ran=false reason=error-or-empty`);
+  }
+  const second = used ? ensembleProvider(used) : null;
+  const secondResult = second
+    ? await recognizeWithProvider({
+        provider: second,
+        images: input.images,
+        payload: input.payload,
+        corrections: input.corrections,
+      })
+    : null;
   console.info(
-    `[meal] vision ran=${Boolean(firstResult)} provider=${primary} ensemble=${second ?? "off"}`,
+    `[meal] vision ran=${Boolean(firstResult)} provider=${used ?? primary} ensemble=${second ?? "off"}`,
   );
   if (firstResult && secondResult) {
     return mergeEnsemble(firstResult, secondResult);

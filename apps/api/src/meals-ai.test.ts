@@ -9,6 +9,7 @@ const keys = [
   "DEEPSEEK_API_KEY",
   "OPENAI_API_KEY",
   "XAI_API_KEY",
+  "GEMINI_API_KEY",
 ] as const;
 let saved: Record<string, string | undefined>;
 beforeEach(() => {

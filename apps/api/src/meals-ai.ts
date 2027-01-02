@@ -390,15 +390,32 @@ export async function analyzeMealPhoto(input: {
     : `Analyze this meal description and estimate nutrition: ${input.payload.description}`;
 
   const provider = mealVisionProvider();
-  console.info(`[meal] vision provider=${provider} image=${Boolean(image)}`);
-  const raw = await mealVisionJson({
-    provider,
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: userContent },
-    ],
-  });
-  console.info(`[meal] vision ran=${Boolean(raw)} provider=${provider}`);
+  const chain =
+    provider === "gemini" || !process.env.MEAL_VISION_PROVIDER
+      ? [provider, "deepseek", "openai", "xai"].filter(
+          (candidate, index, all) => all.indexOf(candidate) === index,
+        )
+      : [provider];
+  let raw: unknown = null;
+  let used = provider;
+  for (const candidate of chain) {
+    console.info(`[meal] vision provider=${candidate} image=${Boolean(image)}`);
+    raw = await mealVisionJson({
+      provider: candidate as typeof provider,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: userContent },
+      ],
+    });
+    if (raw) {
+      used = candidate as typeof provider;
+      break;
+    }
+    if (candidate !== chain[chain.length - 1]) {
+      console.info(`[meal] vision fallback from=${candidate} reason=missing-key-or-error`);
+    }
+  }
+  console.info(`[meal] vision ran=${Boolean(raw)} provider=${used}`);
 
   const parsed = mealVisionSchema.safeParse(raw);
   const analyzed = parsed.success
